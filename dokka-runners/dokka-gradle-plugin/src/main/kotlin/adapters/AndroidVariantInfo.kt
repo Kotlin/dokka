@@ -87,8 +87,6 @@ internal fun Project.findAndroidComponentsExtension(): AndroidComponentsExtensio
 internal fun SetProperty<AndroidVariantInfo>.collectFrom(
     androidComponents: AndroidComponentsExtension<*, *, *>,
 ): SetProperty<AndroidVariantInfo> {
-    androidComponents.selector()
-
     androidComponents.onVariants { variant ->
         variant.components
             .filterIsInstance<Variant>()
