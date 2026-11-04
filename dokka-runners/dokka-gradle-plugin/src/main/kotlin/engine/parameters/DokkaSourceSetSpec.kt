@@ -250,7 +250,7 @@ constructor(
     abstract val skipEmptyPackages: Property<Boolean>
 
     /**
-     * Whether to document declarations annotated with [Deprecated].
+     * Whether to skip (not document) declarations annotated with [Deprecated].
      *
      * Can be overridden on package level by setting [DokkaPackageOptionsSpec.skipDeprecated].
      *

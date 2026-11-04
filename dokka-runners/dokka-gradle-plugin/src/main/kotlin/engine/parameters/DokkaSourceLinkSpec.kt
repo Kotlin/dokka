@@ -39,7 +39,7 @@ constructor(
 ) : Serializable {
 
     /**
-     * Path to the local source directory. The path must be relative to the root of current project.
+     * Path to the local source directory.
      *
      * This path is used to find relative paths of the source files from which the documentation is built.
      * These relative paths are then combined with the base url of a source code hosting service specified with
@@ -50,6 +50,8 @@ constructor(
      * ```kotlin
      * projectDir.resolve("src")
      * ```
+     *
+     * Default is the project directory.
      */
     @get:Internal // changing contents of the directory should not invalidate the task
     abstract val localDirectory: DirectoryProperty

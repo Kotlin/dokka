@@ -21,7 +21,9 @@ import org.jetbrains.dokka.gradle.internal.INTERNAL_CONF_NAME_TAG
 class DependencyContainerNames(override val formatName: String) : HasFormatName() {
 
     /**
-     * Base declarable configuration, for aggregating Dokka Modules.
+     * Base name for the format-specific configurations.
+     *
+     * No configuration with this name is created.
      */
     val dokka = DOKKA_CONFIGURATION_NAME.appendFormat()
 

@@ -264,7 +264,7 @@ constructor(
      *   // launch a new process, optionally controlling the standard JVM options
      *   dokkaGeneratorIsolation = ProcessIsolation {
      *     maxHeapSize = "2g" // increase maximum heap size
-     *     systemProperties.add("someCustomProperty", 123)
+     *     systemProperties.put("someCustomProperty", 123)
      *   }
      * }
      * ```

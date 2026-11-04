@@ -53,7 +53,6 @@ class FormatDependenciesManager(
      * I.e., uses [DokkaJavaRuntimeUsage] instead of [org.gradle.api.attributes.Usage.JAVA_RUNTIME].
      *
      * @see DokkaJavaRuntimeUsage
-     * @see DokkaJavaRuntimeUsage
      */
     private fun AttributeContainer.dokkaJvmJar() {
         attribute(USAGE_ATTRIBUTE, objects.named(DokkaJavaRuntimeUsage))
