@@ -92,7 +92,7 @@ internal class DokkaParametersBuilder(
         return moduleDescriptorDirs
             .map { moduleDir ->
                 val moduleDescriptorJson = moduleDir.resolve("module-descriptor.json")
-                if (!moduleDir.exists()) {
+                if (!moduleDescriptorJson.exists()) {
                     error("missing module-descriptor.json in consolidated Dokka module $moduleDir")
                 }
 
