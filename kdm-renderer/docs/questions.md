@@ -44,6 +44,7 @@ Status: `open` · `assumed` (proceeding on an assumption, recorded below) ·
 | Q-024 | Member extensions (an extension declared inside a class) land in the renderer's `extensionsOf` index naturally, but today's HTML does not list them on the receiver type's page. Which behaviour is correct? (ADR-0001) | | no | open |
 | Q-025 | How is a materialized inherited or otherwise external declaration distinguished from one the module owns? No field marks provenance; the only discriminator today is string surgery on the id's package prefix against `module.packages`, which breaks for a module documenting package `kotlin` | | yes | open |
 | Q-026 | Single-module renderer first with multi-module added later, or multi-module architecture from the first commit? | | yes | **answered** → ADR-0002 |
+| Q-049 | Code-block highlighting (F-111, E-023): scoped to Kotlin/Java by the owner. Working assumption: client-side Prism.js, as in Writerside WebHelp (its React `CodeBlock` runs `Prism.highlight` at render time); interacts with Q-043/K-10 if JS-less pages become a gate. Survey alternatives to prismjs (other client-side highlighters, JVM-side tokenization at generation time) before committing | | no | open |
 
 ## klibs.io integration (`requirements/70-klibs-io.md`)
 
