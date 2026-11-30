@@ -190,6 +190,142 @@ class JavadocParserTest : BaseAbstractTest() {
         }
     }
 
+    @Test
+    fun `should resolve javadoc links to Object methods on interfaces`() {
+        val configuration = dokkaConfiguration {
+            sourceSets {
+                sourceSet {
+                    sourceRoots = listOf("src/main/java", "src/main/kotlin")
+                    classpath += jvmStdlibPath!!
+                }
+            }
+        }
+
+        testInline(
+            """
+            /src/main/kotlin/sample/KotlinInterface.kt
+            package sample
+
+            interface KotlinInterface
+
+            /src/main/java/sample/JavaInterface.java
+            package sample;
+
+            /**
+             * self: {@link #equals(Object) a}
+             * java: {@link JavaInterface#equals(Object) b}
+             * kotlin: {@link KotlinInterface#equals(Object) c}
+             * hashCode: {@link JavaInterface#hashCode() d}
+             * toString: {@link JavaInterface#toString() e}
+             */
+            public interface JavaInterface {}
+
+            /src/main/java/sample/OverridingInterface.java
+            package sample;
+
+            /**
+             * own: {@link OverridingInterface#equals(Object) f}
+             */
+            public interface OverridingInterface {
+                @Override
+                boolean equals(Object o);
+            }
+            """.trimIndent(),
+            configuration
+        ) {
+            documentablesMergingStage = { module ->
+                val javaInterface = module.dfs { it.name == "JavaInterface" }!!
+                val javaDescription = javaInterface.documentation.values.single().children
+                    .filterIsInstance<Description>().single()
+
+                val links = mutableListOf<DocumentationLink>()
+                fun collect(node: DocTag) {
+                    if (node is DocumentationLink) links += node
+                    node.children.forEach { collect(it) }
+                }
+                javaDescription.children.forEach { collect(it) }
+
+                val objectEqualsDri = DRI(
+                    "java.lang",
+                    "Object",
+                    Callable("equals", null, listOf(JavaClassReference("java.lang.Object")))
+                )
+                val objectHashCodeDri = DRI("java.lang", "Object", Callable("hashCode", null, emptyList()))
+                val objectToStringDri = DRI("java.lang", "Object", Callable("toString", null, emptyList()))
+
+                assertEquals(5, links.size, "Expected all five @link references to resolve")
+                assertEquals(objectEqualsDri, links.single { it.text().trim() == "a" }.dri)
+                assertEquals(objectEqualsDri, links.single { it.text().trim() == "b" }.dri)
+                assertEquals(objectEqualsDri, links.single { it.text().trim() == "c" }.dri)
+                assertEquals(objectHashCodeDri, links.single { it.text().trim() == "d" }.dri)
+                assertEquals(objectToStringDri, links.single { it.text().trim() == "e" }.dri)
+
+                val overridingInterface = module.dfs { it.name == "OverridingInterface" }!!
+                val overridingDescription = overridingInterface.documentation.values.single().children
+                    .filterIsInstance<Description>().single()
+                val overridingLinks = mutableListOf<DocumentationLink>()
+                fun collectOverriding(node: DocTag) {
+                    if (node is DocumentationLink) overridingLinks += node
+                    node.children.forEach { collectOverriding(it) }
+                }
+                overridingDescription.children.forEach { collectOverriding(it) }
+                assertEquals(
+                    DRI(
+                        "sample",
+                        "OverridingInterface",
+                        Callable("equals", null, listOf(JavaClassReference("java.lang.Object")))
+                    ),
+                    overridingLinks.single { it.text().trim() == "f" }.dri
+                )
+
+                assertEquals(
+                    0,
+                    logger.warningsCount,
+                    "There should be no unresolved JavaDoc link warnings"
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `should not resolve protected Object methods on interfaces`() {
+        val configuration = dokkaConfiguration {
+            sourceSets {
+                sourceSet {
+                    sourceRoots = listOf("src/main/java")
+                }
+            }
+        }
+
+        testInline(
+            """
+            /src/main/java/sample/JavaInterface.java
+            package sample;
+
+            /**
+             * protected: {@link JavaInterface#clone() c}
+             */
+            public interface JavaInterface {}
+            """.trimIndent(),
+            configuration
+        ) {
+            documentablesMergingStage = { module ->
+                val javaInterface = module.dfs { it.name == "JavaInterface" }!!
+                val javaDescription = javaInterface.documentation.values.single().children
+                    .filterIsInstance<Description>().single()
+
+                val links = mutableListOf<DocumentationLink>()
+                fun collect(node: DocTag) {
+                    if (node is DocumentationLink) links += node
+                    node.children.forEach { collect(it) }
+                }
+                javaDescription.children.forEach { collect(it) }
+
+                assertEquals(0, links.size, "Protected Object.clone() should not resolve on an interface")
+            }
+        }
+    }
+
     private fun performJavadocTest(testOperation: (DModule) -> Unit) {
         val configuration = dokkaConfiguration {
             sourceSets {
