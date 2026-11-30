@@ -36,17 +36,39 @@ dependencies {
 
     // ----------- Analysis dependencies ----------------------------------------------------------------------------
 
-    implementation(libs.kotlin.analysis.api)
-    // should be runtimeOnly, but it's needed for kotlinLightMethodChecker (`org.jetbrains.kotlin.asJava.*` classes)
-    // and the other platform classes (org.jetbrains.kotlin.platform.*)
-    // also, see KT-91823
-    compileOnly(libs.kotlin.analysis.api.impl)
+    listOf(
+        libs.kotlin.analysis.api.api,
+        libs.kotlin.analysis.api.standalone,
+        libs.kotlin.symbol.light.classes
+    ).forEach {
+        implementation(it) {
+            isTransitive = false // see KTIJ-19820
+        }
+    }
+    listOf(
+        libs.kotlin.analysis.api.impl,
+        libs.kotlin.analysis.api.fir,
+        libs.kotlin.low.level.api.fir,
+        libs.kotlin.analysis.api.platform,
+        // provides `org.jetbrains.kotlin.analysis.decompiler.*` classes (e.g. ClsKotlinBinaryClassCache),
+        // which since 2.4.20-dev-5364 are no longer bundled in `kotlin-compiler`
+        libs.kotlin.compiler.k2.common,
+    ).forEach {
+        runtimeOnly(it) {
+            isTransitive = false // see KTIJ-19820
+        }
+    }
+    // copy-pasted from Analysis API https://github.com/JetBrains/kotlin/blob/a10042f9099e20a656dec3ecf1665eea340a3633/analysis/low-level-api-fir/build.gradle.kts#L37
+    runtimeOnly("com.github.ben-manes.caffeine:caffeine:2.9.3")
+
+    implementation(libs.kotlin.compiler.k2) {
+        isTransitive = false
+    }
 
     // TODO [beresnev] get rid of it
     compileOnly(libs.kotlinx.coroutines.core)
 
-    // to gain access to `com.intellij.openapi.util.NlsSafe` (and other annotation classes referenced
-    // by the inferred types of the Analysis API) at compile time in KtExpression.text
+    // to gain access to com.intellij.diagnostic.LoadingState in the compile time
     compileOnly(libs.intellij.util.base)
 }
 
