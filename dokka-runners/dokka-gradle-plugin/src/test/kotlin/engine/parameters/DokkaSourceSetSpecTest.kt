@@ -311,6 +311,58 @@ class DokkaSourceSetSpecTest : FunSpec({
                 Path("src/main/kotlin/com/example/sub/Sub2MainCls.kt"),
             )
         }
+        test("expect files can be excluded by a file tree") {
+            val dss = createDss()
+            dss.suppressGeneratedFiles.set(false)
+            dss.suppressedFiles.from(
+                project.fileTree(projectDir) { include("**/Sub1*.kt") }
+            )
+            dss.inputSourceFilesToRelativePaths() shouldContainExactlyInAnyOrder listOf(
+                Path("build/generated/kotlin/BuildGenCls.kt"),
+                Path("build/generated/kotlin/sub/Sub2BuildGenCls.kt"),
+                Path("src/customGenerated/kotlin/CustomGenCls.kt"),
+                Path("src/customGenerated/kotlin/sub/Sub2CustomGenCls.kt"),
+                Path("src/main/kotlin/com/example/MainCls.kt"),
+                Path("src/main/kotlin/com/example/sub/Sub2MainCls.kt"),
+            )
+        }
+        test("expect suppressedFiles is resolved once per evaluation of inputSourceFiles") {
+            // https://github.com/Kotlin/dokka/issues/4611
+            val dss = createDss()
+            dss.suppressGeneratedFiles.set(false)
+            var suppressedFilesResolutions = 0
+            dss.suppressedFiles.from({
+                suppressedFilesResolutions++
+                "src/customGenerated/kotlin/"
+            })
+
+            dss.inputSourceFiles.files
+
+            suppressedFilesResolutions shouldBe 1
+        }
+        test("expect changes to suppressedFiles are included each time inputSourceFiles is evaluated") {
+            val dss = createDss()
+            dss.suppressGeneratedFiles.set(false)
+            val suppressedPaths = mutableListOf("build/")
+            dss.suppressedFiles.from({ suppressedPaths })
+
+            dss.inputSourceFilesToRelativePaths() shouldContainExactlyInAnyOrder listOf(
+                Path("src/customGenerated/kotlin/CustomGenCls.kt"),
+                Path("src/customGenerated/kotlin/sub/Sub1CustomGenCls.kt"),
+                Path("src/customGenerated/kotlin/sub/Sub2CustomGenCls.kt"),
+                Path("src/main/kotlin/com/example/MainCls.kt"),
+                Path("src/main/kotlin/com/example/sub/Sub1MainCls.kt"),
+                Path("src/main/kotlin/com/example/sub/Sub2MainCls.kt"),
+            )
+
+            suppressedPaths += "src/customGenerated/"
+
+            dss.inputSourceFilesToRelativePaths() shouldContainExactlyInAnyOrder listOf(
+                Path("src/main/kotlin/com/example/MainCls.kt"),
+                Path("src/main/kotlin/com/example/sub/Sub1MainCls.kt"),
+                Path("src/main/kotlin/com/example/sub/Sub2MainCls.kt"),
+            )
+        }
     }
 }) {
     companion object {

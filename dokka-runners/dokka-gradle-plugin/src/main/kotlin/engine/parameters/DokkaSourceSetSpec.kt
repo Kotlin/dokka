@@ -456,11 +456,7 @@ constructor(
     @get:IgnoreEmptyDirectories
     @get:PathSensitive(PathSensitivity.RELATIVE)
     internal val inputSourceFiles: FileCollection
-        get() = sourceRoots.asFileTree.filter { sourceFile ->
-            suppressedFiles.none { suppressedFile ->
-                sourceFile.startsWith(suppressedFile)
-            }
-        }
+        get() = sourceRoots.asFileTree - suppressedFiles.asFileTree
 
     /**
      * In the case of [multi-variant Android projects](https://github.com/Kotlin/dokka/issues/4472)
