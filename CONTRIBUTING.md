@@ -140,8 +140,8 @@ task (for example, `:dokka-integration-tests:gradle:testExternalProjectKotlinxCo
 
 It's possible to run integration tests with a custom Dokka version published to
 [MavenCentral](https://central.sonatype.com),
-[dev](https://packages.jetbrains.team/maven/p/kt/dokka-dev),
-[test](https://packages.jetbrains.team/maven/p/kt/dokka-test) or
+[dev](https://redirector.kotlinlang.org/maven/dokka-dev),
+[test](https://redirector.kotlinlang.org/maven/dokka-test) or
 `mavenLocal`
 via `org.jetbrains.dokka.integration_test.dokkaVersionOverride` Gradle property:
 
