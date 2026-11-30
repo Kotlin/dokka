@@ -259,7 +259,7 @@ internal operator fun <T : Any> AttributeContainer.get(key: Attribute<T>): T? {
     }
 
     val actualKey = keySet()
-        .firstOrNull { candidate -> candidate.matchesTypeOf(key) }
+        .firstOrNull { candidate -> candidate.name == key.name && candidate.matchesTypeOf(key) }
         ?: return null
 
     error(
@@ -276,8 +276,8 @@ internal operator fun <T : Any> AttributeContainer.get(key: Attribute<T>): T? {
 
 /** Leniently check if [Attribute.type]s are equal, avoiding [Class.hashCode] classloader differences. */
 private fun Attribute<*>.matchesTypeOf(other: Attribute<*>): Boolean {
-    val thisTypeId = this.typeId() ?: false
-    val otherTypeId = other.typeId() ?: false
+    val thisTypeId = this.typeId() ?: return false
+    val otherTypeId = other.typeId() ?: return false
     return thisTypeId == otherTypeId
 }
 
