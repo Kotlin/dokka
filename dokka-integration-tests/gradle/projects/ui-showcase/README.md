@@ -16,8 +16,8 @@ export DOKKA_TEST_OUTPUT_PATH="build/ui-showcase-result"
 
 Dokka should be published in one of the following repositories:
 [MavenCentral](https://central.sonatype.com),
-[dev](https://maven.pkg.jetbrains.space/kotlin/p/dokka/dev),
-[test](https://maven.pkg.jetbrains.space/kotlin/p/dokka/test) or
+[dev](https://packages.jetbrains.team/maven/p/kt/dokka-dev),
+[test](https://packages.jetbrains.team/maven/p/kt/dokka-test) or
 `mavenLocal`
 
 ```bash

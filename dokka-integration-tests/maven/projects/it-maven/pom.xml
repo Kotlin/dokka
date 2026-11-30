@@ -174,9 +174,9 @@
 
     <pluginRepositories>
         <pluginRepository>
-            <id>Space</id>
-            <name>Space</name>
-            <url>https://maven.pkg.jetbrains.space/public/p/kotlinx-html/maven/</url>
+            <id>kotlinx-html</id>
+            <name>kotlinx-html</name>
+            <url>https://redirector.kotlinlang.org/maven/kotlinx-html/</url>
         </pluginRepository>
     </pluginRepositories>
 
