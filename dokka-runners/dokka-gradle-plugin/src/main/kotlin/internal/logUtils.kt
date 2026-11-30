@@ -14,12 +14,12 @@ internal fun Logger.warn(msg: () -> String) {
 
 /** Only evaluate and log [msg] when [Logger.isInfoEnabled] is `true`. */
 internal fun Logger.info(msg: () -> String) {
-    if (isInfoEnabled) warn(msg())
+    if (isInfoEnabled) info(msg())
 }
 
 /** Only evaluate and log [msg] when [Logger.isDebugEnabled] is `true`. */
 internal fun Logger.debug(msg: () -> String) {
-    if (isDebugEnabled) warn(msg())
+    if (isDebugEnabled) debug(msg())
 }
 
 /**
