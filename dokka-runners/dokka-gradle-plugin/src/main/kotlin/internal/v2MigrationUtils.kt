@@ -46,6 +46,10 @@ private fun configureDokkaTaskConventions(project: Project) {
         // must have an output directory, else the doFirst won't run
         outputDirectory.set(temporaryDir)
 
+        logger.warn {
+            "warning: DGPv1 migration helper task ${this@task.path} has been configured, but the task should not be used. Finish migrating to DGPv2 to resolve this warning."
+        }
+
         doFirst("Disable Dokka V1 task") {
             throw DokkaV1TaskDisabledException(
                 buildString {

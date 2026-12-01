@@ -24,7 +24,7 @@ class DokkaV1TaskDisabledTest : FunSpec({
             }
         }
 
-        context("v1 tasks should fail (because v2 is enabled by default)") {
+        context("v1 tasks should fail (because v2 is enabled with migration helpers)") {
             test("dokkaHtml") {
                 project.runner
                     .addArguments("dokkaHtml")
@@ -36,6 +36,8 @@ class DokkaV1TaskDisabledTest : FunSpec({
                             |  To finish migrating to V2 mode, please check the migration guide https://kotl.in/dokka-gradle-migration
                             |  Suggestion: Use `dokkaGenerate` or `dokkaGenerateHtml` tasks instead.
                             """.trimMargin()
+                        output shouldContain
+                            "warning: Dokka V1 migration helper task :subproject-one:dokkaHtml does nothing"
                     }
             }
             test("dokkaJavadoc") {
