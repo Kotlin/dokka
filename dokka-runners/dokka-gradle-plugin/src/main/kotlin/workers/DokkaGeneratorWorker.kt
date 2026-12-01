@@ -55,14 +55,14 @@ abstract class DokkaGeneratorWorker : WorkAction<DokkaGeneratorWorker.Parameters
     }
 
     private fun prepareOutputDir(dokkaParameters: DokkaConfiguration) {
-        // Dokka Generator doesn't clean up old files, so we need to manually clean the output directory
-        dokkaParameters.outputDir.deleteRecursively()
-        dokkaParameters.outputDir.mkdirs()
+        val outputDir = dokkaParameters.outputDir
 
-        // workaround until https://github.com/Kotlin/dokka/pull/2867 is released
-        dokkaParameters.modules.forEach { module ->
-            val moduleDir = dokkaParameters.outputDir.resolve(module.relativePathToOutputDirectory)
-            moduleDir.mkdirs()
+        // Dokka Generator doesn't clean up old files, so we need to manually clean the output directory
+        if (outputDir.exists() && !outputDir.deleteRecursively()) {
+            error("Failed to clean Dokka output directory $outputDir. Are files in it locked by another process?")
+        }
+        if (!outputDir.mkdirs() && !outputDir.isDirectory) {
+            error("Failed to create Dokka output directory $outputDir")
         }
     }
 
