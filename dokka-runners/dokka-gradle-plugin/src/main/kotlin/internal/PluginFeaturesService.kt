@@ -133,6 +133,7 @@ constructor(
         logger.info { "Dokka Gradle Plugin detected PluginMode:$value (from:$parameterValue) in ${parameters.projectDisplayName.orNull} ${parameters.projectDirectory.orNull}" }
 
         logPluginMessage(value)
+        logPluginModeFlagMessage(value)
 
         value
     }
@@ -145,11 +146,11 @@ constructor(
         when (mode) {
             V1Enabled -> logV1PluginMessage()
             V2EnabledWithHelpers -> {
-                // this is the default, don't log messages to avoid spamming users
+                // the plugin mode flag message is logged instead, see logPluginModeFlagMessage()
             }
 
             V2Enabled -> {
-                // we want users to update to V2Enabled, don't log messages to avoid spamming users
+                // this is the default, don't log messages to avoid spamming users
             }
         }
     }
@@ -172,6 +173,64 @@ constructor(
                 |
                 """.trimMargin().prependIndent()
             )
+        }
+    }
+
+    /**
+     * Log a message (once) if the user has explicitly set the [PLUGIN_MODE_FLAG] or [Params.pluginModeNoWarn] flags.
+     *
+     * - [V2EnabledWithHelpers]: The helpers are only intended for migrating, so ask users to remove the flags
+     *   when they've finished migrating.
+     * - [V2Enabled]: V2 is the default mode, so the flags are no longer required, and will be removed together with DGPv1.
+     * - [V1Enabled]: No message, because DGPv1 users must migrate first (see [logV1PluginMessage]).
+     *
+     * [pluginModeNoWarn] does not suppress this message, because the message is about the flags themselves.
+     *
+     * The message lists all plugin mode flags, rather than only the flags the user has set,
+     * to keep it simple.
+     *
+     * Only called from [pluginMode], which is lazy, so this message is only logged once.
+     */
+    private fun logPluginModeFlagMessage(mode: PluginMode) {
+        if (!primaryService) return
+
+        val anyFlagSet = parameters.pluginMode.isPresent || parameters.pluginModeNoWarn.isPresent
+        if (!anyFlagSet) return
+
+        val flags = listOf(PLUGIN_MODE_FLAG, PLUGIN_MODE_NO_WARN_FLAG_PRETTY)
+
+        when (mode) {
+            V1Enabled -> return
+
+            V2EnabledWithHelpers -> {
+                logger.warn("warning: Dokka Gradle plugin V1 migration helpers are enabled")
+                logger.lifecycle(
+                    buildString {
+                        appendLine()
+                        appendLine("Dokka Gradle plugin V1 migration helpers are enabled.")
+                        appendLine("When you have finished migrating to Dokka Gradle plugin V2, remove the following properties from your project's `gradle.properties` file:")
+                        flags.forEach { appendLine("    $it") }
+                        appendLine(`To learn about migrating read the migration guide`)
+                        appendLine()
+                        appendLine(`We would appreciate your feedback`)
+                    }.prependIndent()
+                )
+            }
+
+            V2Enabled -> {
+                logger.warn("warning: Dokka Gradle plugin mode flags are deprecated")
+                logger.lifecycle(
+                    buildString {
+                        appendLine()
+                        appendLine("The following Dokka properties are deprecated, and will be removed in Dokka version 2.5.0:")
+                        flags.forEach { appendLine("    $it") }
+                        appendLine("Dokka Gradle plugin V2 is enabled by default, so these properties are no longer required.")
+                        appendLine("Please remove them from your project's `gradle.properties` file.")
+                        appendLine()
+                        appendLine(`We would appreciate your feedback`)
+                    }.prependIndent()
+                )
+            }
         }
     }
 
@@ -221,7 +280,7 @@ constructor(
 
         companion object {
             /** The default value, if [Params.pluginMode] is not set. */
-            val Default: PluginMode = V2EnabledWithHelpers
+            val Default: PluginMode = V2Enabled
 
             val values: Set<PluginMode> = values().toSet()
 

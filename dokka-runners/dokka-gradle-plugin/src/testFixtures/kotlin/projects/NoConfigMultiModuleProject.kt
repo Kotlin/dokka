@@ -31,12 +31,6 @@ fun TestScope.initNoConfigMultiModuleProject(
         rootProjectName = rootProjectName,
     ) {
 
-        gradleProperties {
-            dokka {
-                pluginMode = null
-            }
-        }
-
         settingsGradleKts += """
             |
             |include(":subproject-one")

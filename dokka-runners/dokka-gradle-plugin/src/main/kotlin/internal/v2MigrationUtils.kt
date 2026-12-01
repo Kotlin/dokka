@@ -46,6 +46,10 @@ private fun configureDokkaTaskConventions(project: Project) {
         // must have an output directory, else the doFirst won't run
         outputDirectory.set(temporaryDir)
 
+        logger.warn {
+            "warning: Dokka V1 migration helper task ${this@task.path} does nothing. Finish migration to Dokka Plugin V2 to remove this message."
+        }
+
         doFirst("Disable Dokka V1 task") {
             throw DokkaV1TaskDisabledException(
                 buildString {

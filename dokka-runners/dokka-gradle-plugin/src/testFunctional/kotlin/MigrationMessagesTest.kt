@@ -18,12 +18,6 @@ class MigrationMessagesTest : FunSpec({
 
         val project = initNoConfigMultiModuleProject {
             gradleProperties {
-                // Disable the automatic config of these options, so we can control them
-                // manually with command line flags in the tests.
-                dokka {
-                    pluginMode = null
-                    pluginModeNoWarn = null
-                }
                 // must disable project iso, because all projects must be configured to trigger the logged warnings
                 gradle.isolatedProjects = false
             }
@@ -74,8 +68,79 @@ class MigrationMessagesTest : FunSpec({
                                 output shouldNotContain expectedV1Message.trim().lines().first()
                             }
                         }
+
+                        val anyFlagSet = dgpFlag != null || noWarn != null
+                        val shouldContainFlagDeprecation =
+                            (dgpFlag == null || dgpFlag == "V2Enabled") && anyFlagSet
+
+                        if (shouldContainFlagDeprecation) {
+                            test("output should contain plugin mode flag deprecation warning") {
+                                output shouldContainOnlyOnce expectedFlagDeprecationWarning
+                            }
+                        } else {
+                            test("output should NOT contain plugin mode flag deprecation warning") {
+                                output shouldNotContain expectedFlagDeprecationWarningPrefix
+                            }
+                        }
+
+                        if (shouldContainFlagDeprecation && logLevel == LIFECYCLE) {
+                            test("output should contain plugin mode flag deprecation message") {
+                                output shouldContainOnlyOnce expectedFlagDeprecationMessage
+                            }
+                        } else {
+                            test("output should NOT contain plugin mode flag deprecation message") {
+                                output shouldNotContain expectedFlagDeprecationMessagePrefix
+                            }
+                        }
+
+                        val shouldContainHelpersMessage = dgpFlag == "V2EnabledWithHelpers"
+
+                        if (shouldContainHelpersMessage) {
+                            test("output should contain migration helpers warning") {
+                                output shouldContainOnlyOnce expectedHelpersWarning
+                            }
+                        } else {
+                            test("output should NOT contain migration helpers warning") {
+                                output shouldNotContain expectedHelpersWarning
+                            }
+                        }
+
+                        if (shouldContainHelpersMessage && logLevel == LIFECYCLE) {
+                            test("output should contain migration helpers message") {
+                                output shouldContainOnlyOnce expectedHelpersMessage
+                            }
+                        } else {
+                            test("output should NOT contain migration helpers message") {
+                                output shouldNotContain expectedHelpersMessagePrefix
+                            }
+                        }
                     }
                 }
+            }
+        }
+
+        context("when the lowercase noWarn flag spelling is used") {
+            val output = project.runner
+                .addArguments(":help", "--dry-run", "-P$PLUGIN_MODE_NO_WARN_FLAG_LOWERCASE=true")
+                .build().output
+
+            test("output should contain plugin mode flag deprecation message") {
+                output shouldContainOnlyOnce expectedFlagDeprecationMessage
+            }
+        }
+
+        context("when both noWarn flag spellings are used") {
+            val output = project.runner
+                .addArguments(
+                    ":help",
+                    "--dry-run",
+                    "-P$PLUGIN_MODE_NO_WARN_FLAG_PRETTY=true",
+                    "-P$PLUGIN_MODE_NO_WARN_FLAG_LOWERCASE=true",
+                )
+                .build().output
+
+            test("output should contain plugin mode flag deprecation message once") {
+                output shouldContainOnlyOnce expectedFlagDeprecationMessage
             }
         }
     }
@@ -105,9 +170,44 @@ class MigrationMessagesTest : FunSpec({
         private const val PLUGIN_MODE_NO_WARN_FLAG_PRETTY =
             "org.jetbrains.dokka.experimental.gradle.pluginMode.noWarn"
 
+        @Suppress("SpellCheckingInspection")
+        private const val PLUGIN_MODE_NO_WARN_FLAG_LOWERCASE =
+            "org.jetbrains.dokka.experimental.gradle.pluginMode.nowarn"
+
         private val expectedV1Warning = /* language=text */ """
             |warning: Dokka Gradle plugin V1 is deprecated
             """.trimMargin()
+
+        private const val expectedFlagDeprecationWarningPrefix =
+            "warning: Dokka Gradle plugin mode flag"
+
+        private const val expectedFlagDeprecationWarning =
+            "warning: Dokka Gradle plugin mode flags are deprecated"
+
+        private const val expectedFlagDeprecationMessagePrefix =
+            "deprecated, and will be removed in Dokka version 2.5.0:"
+
+        private val expectedFlagDeprecationMessage = /* language=text */ """
+            |The following Dokka properties are deprecated, and will be removed in Dokka version 2.5.0:
+            |    $PLUGIN_MODE_FLAG
+            |    $PLUGIN_MODE_NO_WARN_FLAG_PRETTY
+            |Dokka Gradle plugin V2 is enabled by default, so these properties are no longer required.
+            |Please remove them from your project's `gradle.properties` file.
+            """.trimMargin().prependIndent()
+
+        private const val expectedHelpersWarning =
+            "warning: Dokka Gradle plugin V1 migration helpers are enabled"
+
+        private const val expectedHelpersMessagePrefix =
+            "When you have finished migrating to Dokka Gradle plugin V2, remove the following"
+
+        private val expectedHelpersMessage = /* language=text */ """
+            |Dokka Gradle plugin V1 migration helpers are enabled.
+            |When you have finished migrating to Dokka Gradle plugin V2, remove the following properties from your project's `gradle.properties` file:
+            |    $PLUGIN_MODE_FLAG
+            |    $PLUGIN_MODE_NO_WARN_FLAG_PRETTY
+            |To learn about migrating read the migration guide https://kotl.in/dokka-gradle-migration
+            """.trimMargin().prependIndent()
 
         private val expectedV1Message = /* language=text */ """
             |Dokka Gradle plugin V1 is deprecated, and will be removed in Dokka version 2.2.0
