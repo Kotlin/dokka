@@ -66,12 +66,12 @@ constructor(
      * The output directory for the finished Dokka publication.
      *
      * Default: a subdirectory named [formatName] inside of
-     * [org.jetbrains.dokka.gradle.DokkaExtension.dokkaPublicationDirectory].
+     * [org.jetbrains.dokka.gradle.DokkaExtension.basePublicationsDirectory].
      */
     abstract val outputDirectory: DirectoryProperty
 
     /**
-     * Whether Dokka is permitted to resolve remote files or links from the network.
+     * Whether Dokka should be prevented from resolving remote files or links from the network.
      *
      * This includes package-lists used for generating external documentation links.
      * For example, to make classes from the standard library clickable in the generated output.
@@ -156,7 +156,7 @@ constructor(
      * Output directory for the partial Dokka module.
      *
      * Default: a subdirectory named [formatName] inside of
-     * [org.jetbrains.dokka.gradle.DokkaExtension.dokkaPublicationDirectory].
+     * [org.jetbrains.dokka.gradle.DokkaExtension.baseModulesDirectory].
      */
     internal abstract val moduleOutputDirectory: DirectoryProperty
 }

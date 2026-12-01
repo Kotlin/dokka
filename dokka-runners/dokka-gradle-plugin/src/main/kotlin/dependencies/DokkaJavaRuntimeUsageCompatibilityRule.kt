@@ -55,7 +55,7 @@ import org.gradle.api.attributes.Usage
  *   (For similar reasons, Dokka shouldn't modify the Configurations of other plugins.)
  *
  * Instead, Dokka can use a custom [Usage] attribute value:
- * [org.jetbrains.dokka.gradle.dependencies.DokkaAttribute],
+ * [org.jetbrains.dokka.gradle.dependencies.DokkaAttribute.DokkaJavaRuntimeUsage],
  * and a compatibility rule
  * [org.jetbrains.dokka.gradle.dependencies.DokkaJavaRuntimeUsageCompatibilityRule].
  *

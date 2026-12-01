@@ -377,7 +377,7 @@ dokka {
         <p>Default: <code>true</code></p>
     </def>
     <def title="skipDeprecated">
-        <p>Whether to document declarations annotated with <code>@Deprecated</code>.</p>
+        <p>Whether to skip (not document) declarations annotated with <code>@Deprecated</code>.</p>
         <p>This can be configured for each individual package.</p>
         <p>Default: <code>false</code></p>
     </def>
@@ -622,7 +622,7 @@ dokka {
         <p>Default: <code>false</code></p>
     </def>
     <def title="skipDeprecated">
-        <p>Whether to document declarations annotated with <code>@Deprecated</code>.</p>
+        <p>Whether to skip (not document) declarations annotated with <code>@Deprecated</code>.</p>
         <p>This can be configured on the source set level.</p>
         <p>Default: <code>false</code></p>
     </def>

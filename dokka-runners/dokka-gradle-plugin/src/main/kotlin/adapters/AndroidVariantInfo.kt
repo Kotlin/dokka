@@ -18,8 +18,7 @@ import org.jetbrains.kotlin.gradle.plugin.KotlinCompilation
  * Store details about a [Variant].
  *
  * @param[name] [Variant.name].
- * @param[isPublishable] `true` if any component of the variant is 'published',
- * i.e. it is an instance of [Variant].
+ * @param[isPublishable] `true` if the [Variant.buildType] is `release`.
  * @param[compileClasspath] The value of [Variant.compileClasspath].
  * @param[kotlinSources] Kotlin source directories [com.android.build.api.variant.Sources.kotlin].
  * @param[javaSources] Java source directories [com.android.build.api.variant.Sources.java].
@@ -65,9 +64,9 @@ internal fun Project.findAndroidComponentsExtension(): AndroidComponentsExtensio
  * There are several Android Gradle plugins.
  * Each AGP has a specific associated [Variant]:
  * - `com.android.application` - [com.android.build.api.variant.ApplicationVariant]
- * - `com.android.library` - [com.android.build.api.variant.DynamicFeatureVariant]
- * - `com.android.test` - [com.android.build.api.variant.LibraryVariant]
- * - `com.android.dynamic-feature` - [com.android.build.api.variant.TestVariant]
+ * - `com.android.library` - [com.android.build.api.variant.LibraryVariant]
+ * - `com.android.test` - [com.android.build.api.variant.TestVariant]
+ * - `com.android.dynamic-feature` - [com.android.build.api.variant.DynamicFeatureVariant]
  *
  * (`com.android.base` is the shared base of these plugins.)
  *

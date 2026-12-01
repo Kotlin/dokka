@@ -184,7 +184,10 @@ constructor(
     }
 
     /**
-     * Run some helper checks to log warnings if the [DokkaConfiguration] looks misconfigured.
+     * Run some helper checks on the [DokkaConfiguration].
+     *
+     * Fails if a module output directory is outside of, or equal to, the publication directory.
+     * Logs a warning if module paths are duplicated.
      */
     private fun verifyDokkaConfiguration(dokkaConfiguration: DokkaConfiguration) {
         checkModulePathsAreInsidePublicationDir(dokkaConfiguration)

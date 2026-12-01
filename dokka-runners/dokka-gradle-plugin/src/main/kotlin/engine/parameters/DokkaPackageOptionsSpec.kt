@@ -16,7 +16,7 @@ import java.io.Serializable
  * Example in Gradle Kotlin DSL:
  *
  * ```kotlin
- * tasks.dokkaHtml {
+ * dokka {
  *     dokkaSourceSets.configureEach {
  *         // create a new perPackageOption
  *         perPackageOption {
@@ -63,9 +63,10 @@ constructor() :
     abstract override val documentedVisibilities: SetProperty<VisibilityModifier>
 
     /**
-     * Whether to document declarations annotated with [Deprecated].
+     * Whether to skip (not document) declarations annotated with [Deprecated].
      *
-     * Can be overridden on source set level by setting [DokkaSourceSetSpec.skipDeprecated].
+     * Overrides [DokkaSourceSetSpec.skipDeprecated] for packages matched by [matchingRegex].
+     * The source set value is not inherited.
      *
      * Default is `false`.
      */
@@ -76,8 +77,8 @@ constructor() :
      * Whether to emit warnings about visible undocumented declarations, that is declarations from
      * this package and without KDocs, after they have been filtered by [documentedVisibilities].
      *
-     *
-     * Can be overridden on source set level by setting [DokkaSourceSetSpec.reportUndocumented].
+     * Overrides [DokkaSourceSetSpec.reportUndocumented] for packages matched by [matchingRegex].
+     * The source set value is not inherited.
      *
      * Default is `false`.
      */
