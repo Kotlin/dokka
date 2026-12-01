@@ -33,7 +33,7 @@ constructor() : Plugin<Project> {
     }
 
     private fun applyV1(project: Project) {
-        project.pluginManager.apply(@Suppress("DEPRECATION") DokkaClassicPlugin::class)
+        project.pluginManager.apply(@Suppress("DEPRECATION_ERROR") DokkaClassicPlugin::class)
     }
 
     private fun applyV2(project: Project) {

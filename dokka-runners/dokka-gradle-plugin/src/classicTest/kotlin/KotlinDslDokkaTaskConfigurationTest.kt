@@ -22,11 +22,11 @@ class KotlinDslDokkaTaskConfigurationTest {
         val project = ProjectBuilder.builder().build()
             .enableV1Plugin()
         project.plugins.apply("org.jetbrains.dokka")
-        project.tasks.withType<DokkaTask>().configureEach_ {
+        project.tasks.withType<@Suppress("DEPRECATION_ERROR") DokkaTask>().configureEach_ {
             outputDirectory.set(File("test"))
         }
 
-        project.tasks.withType(DokkaTask::class.java).forEach { dokkaTask ->
+        project.tasks.withType(@Suppress("DEPRECATION_ERROR") DokkaTask::class.java).forEach { dokkaTask ->
             assertEquals(File("test"), dokkaTask.outputDirectory.get().asFile.relativeTo(project.projectDir))
         }
     }
@@ -37,7 +37,7 @@ class KotlinDslDokkaTaskConfigurationTest {
             .enableV1Plugin()
         project.plugins.apply("org.jetbrains.dokka")
 
-        project.tasks.withType(DokkaTask::class.java).forEach { dokkaTask ->
+        project.tasks.withType(@Suppress("DEPRECATION_ERROR") DokkaTask::class.java).forEach { dokkaTask ->
             dokkaTask.dokkaSourceSets.run {
                 val commonMain = create("commonMain")
                 val jvmMain = create_("jvmMain") {
@@ -72,7 +72,7 @@ class KotlinDslDokkaTaskConfigurationTest {
             .enableV1Plugin()
         project.plugins.apply("org.jetbrains.dokka")
 
-        project.tasks.withType(DokkaTask::class.java).first().run {
+        project.tasks.withType(@Suppress("DEPRECATION_ERROR") DokkaTask::class.java).first().run {
             dokkaSourceSets.run {
                 val commonMain = create("commonMain")
                 val jvmMain = create("jvmMain") {
@@ -95,10 +95,10 @@ class KotlinDslDokkaTaskConfigurationTest {
 
         val kotlin = project.extensions.getByName("kotlin") as KotlinJvmProjectExtension
 
-        project.tasks.withType(DokkaTask::class.java).first().apply {
+        project.tasks.withType(@Suppress("DEPRECATION_ERROR") DokkaTask::class.java).first().apply {
             dokkaSourceSets.run {
                 val special = create("special") {
-                    dependsOn(kotlin.sourceSets.getByName("main"))
+                    @Suppress("DEPRECATION_ERROR") dependsOn(kotlin.sourceSets.getByName("main"))
                 }
 
                 assertEquals(

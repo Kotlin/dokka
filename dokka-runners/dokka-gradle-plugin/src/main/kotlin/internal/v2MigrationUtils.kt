@@ -33,7 +33,7 @@ internal fun addV2MigrationHelpers(
 }
 
 private fun configureDokkaTaskConventions(project: Project) {
-    project.tasks.withType<@Suppress("DEPRECATION") AbstractDokkaTask>().configureEach task@{
+    project.tasks.withType<@Suppress("DEPRECATION_ERROR") AbstractDokkaTask>().configureEach task@{
         // The DGPv1 tasks are only present to prevent buildscripts with references to them from breaking.
         // The tasks are non-operable and should be hidden, to help nudge users to the DGPv2 tasks.
         // Setting tasks with group null will hide it when running `gradle tasks`,
@@ -50,7 +50,7 @@ private fun configureDokkaTaskConventions(project: Project) {
             throw DokkaV1TaskDisabledException(
                 buildString {
                     appendLine("Cannot run Dokka V1 tasks when V2 mode is enabled.")
-                    appendLine("Dokka Gradle plugin V1 mode is deprecated, and scheduled to be removed in Dokka v2.2.0.")
+                    appendLine("Dokka Gradle plugin V1 mode is deprecated, and scheduled to be removed in Dokka v2.5.0.")
                     appendLine("To finish migrating to V2 mode, please check the migration guide https://kotl.in/dokka-gradle-migration")
                     when {
                         "html" in this@task.name.lowercase() ->
@@ -112,7 +112,7 @@ private fun setupDokkaTasks(
         project.configurations.createDokkaRuntimeConfiguration(taskName = baseTaskName)
     }
 
-    project.tasks.register<@Suppress("DEPRECATION") DokkaTask>(baseTaskName) {
+    project.tasks.register<@Suppress("DEPRECATION_ERROR") DokkaTask>(baseTaskName) {
         description = "$taskDesc Generates documentation in '$format' format."
     }
 
@@ -120,7 +120,7 @@ private fun setupDokkaTasks(
         val partialName = "${baseTaskName}Partial"
         project.configurations.createDokkaPluginConfiguration(taskName = partialName)
         project.configurations.createDokkaRuntimeConfiguration(taskName = partialName)
-        project.tasks.register<@Suppress("DEPRECATION") DokkaTaskPartial>(partialName) {
+        project.tasks.register<@Suppress("DEPRECATION_ERROR") DokkaTaskPartial>(partialName) {
             description = "$taskDesc Generates documentation in '$format' format."
         }
     }
@@ -131,13 +131,13 @@ private fun setupDokkaTasks(
             project.configurations.createDokkaPluginConfiguration(taskName = multiModuleName)
             project.configurations.createDokkaRuntimeConfiguration(taskName = multiModuleName)
 
-            project.tasks.register<@Suppress("DEPRECATION") DokkaMultiModuleTask>(multiModuleName) {
+            project.tasks.register<@Suppress("DEPRECATION_ERROR") DokkaMultiModuleTask>(multiModuleName) {
                 description =
                     "$taskDesc Runs all subprojects '$name' tasks and generates $format module navigation page."
             }
         }
 
-        project.tasks.register<@Suppress("DEPRECATION") DokkaCollectorTask>("${baseTaskName}Collector") {
+        project.tasks.register<@Suppress("DEPRECATION_ERROR") DokkaCollectorTask>("${baseTaskName}Collector") {
             description =
                 "$taskDesc Generates documentation merging all subprojects '$baseTaskName' tasks into one virtual module."
         }

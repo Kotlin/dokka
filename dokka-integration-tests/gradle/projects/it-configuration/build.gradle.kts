@@ -2,8 +2,6 @@
  * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
-import org.jetbrains.dokka.gradle.DokkaTask
-import org.jetbrains.dokka.gradle.kotlinSourceSet
 
 plugins {
     kotlin("jvm")
@@ -18,7 +16,7 @@ buildscript {
 
 version = "2.3.0-SNAPSHOT"
 
-tasks.withType<DokkaTask> {
+tasks.withType<@Suppress("DEPRECATION_ERROR") org.jetbrains.dokka.gradle.DokkaTask> {
     moduleName.set("Configuration Test Project")
     dokkaSourceSets {
         configureEach {

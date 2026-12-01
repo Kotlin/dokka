@@ -41,7 +41,7 @@ private fun KotlinCompilation.compileClasspathOf(project: Project): FileCollecti
             val excludePlatformFiles = project.classpathProperty("excludeKonanPlatformDependencyFiles", default = false)
             if (!excludePlatformFiles) {
                 val kotlinNativeDistributionAccessor =
-                    @Suppress("DEPRECATION") KotlinNativeDistributionAccessor(project)
+                    @Suppress("DEPRECATION_ERROR") KotlinNativeDistributionAccessor(project)
                 result.from(kotlinNativeDistributionAccessor.stdlibDir)
                 result.from(kotlinNativeDistributionAccessor.platformDependencies(konanTarget))
             }
