@@ -9,8 +9,6 @@ package org.jetbrains.dokka.gradle
 import org.gradle.kotlin.dsl.create
 import org.gradle.testfixtures.ProjectBuilder
 import org.jetbrains.dokka.DokkaException
-import org.jetbrains.dokka.gradle.DokkaMultiModuleFileLayout.CompactInParent
-import org.jetbrains.dokka.gradle.DokkaMultiModuleFileLayout.NoCopy
 import org.jetbrains.dokka.gradle.utils.enableV1Plugin
 import java.io.File
 import kotlin.test.Test
@@ -26,13 +24,13 @@ class DokkaMultiModuleFileLayoutTest {
             .enableV1Plugin()
         project.plugins.apply("org.jetbrains.dokka")
 
-        val child = project.tasks.create<DokkaTask>("child")
-        val parent = project.tasks.create<DokkaMultiModuleTask>("parent")
+        val child = project.tasks.create<@Suppress("DEPRECATION_ERROR") DokkaTask>("child")
+        val parent = project.tasks.create<@Suppress("DEPRECATION_ERROR") DokkaMultiModuleTask>("parent")
         child.outputDirectory.set(File("some/path"))
 
         assertEquals(
             File("some/path"),
-            NoCopy.targetChildOutputDirectory(parent, child).get().asFile.relativeTo(project.projectDir),
+            @Suppress("DEPRECATION_ERROR") DokkaMultiModuleFileLayout.NoCopy.targetChildOutputDirectory(parent, child).get().asFile.relativeTo(project.projectDir),
             "Expected original file path returned"
         )
     }
@@ -52,10 +50,10 @@ class DokkaMultiModuleFileLayoutTest {
             .enableV1Plugin()
         childProject.plugins.apply("org.jetbrains.dokka")
 
-        val parentTask = parentProject.tasks.create<DokkaMultiModuleTask>("parentTask")
-        val childTask = childProject.tasks.create<DokkaTask>("childTask")
+        val parentTask = parentProject.tasks.create<@Suppress("DEPRECATION_ERROR") DokkaMultiModuleTask>("parentTask")
+        val childTask = childProject.tasks.create<@Suppress("DEPRECATION_ERROR") DokkaTask>("childTask")
 
-        val targetOutputDirectory = CompactInParent.targetChildOutputDirectory(parentTask, childTask)
+        val targetOutputDirectory = @Suppress("DEPRECATION_ERROR") DokkaMultiModuleFileLayout.CompactInParent.targetChildOutputDirectory(parentTask, childTask)
         assertEquals(
             parentTask.outputDirectory.get().asFile.resolve("intermediate/child"),
             targetOutputDirectory.get().asFile,
@@ -70,8 +68,8 @@ class DokkaMultiModuleFileLayoutTest {
             .enableV1Plugin()
         project.plugins.apply("org.jetbrains.dokka")
 
-        val childTask = project.tasks.create<DokkaTask>("child")
-        val parentTask = project.tasks.create<DokkaMultiModuleTask>("parent")
+        val childTask = project.tasks.create<@Suppress("DEPRECATION_ERROR") DokkaTask>("child")
+        val parentTask = project.tasks.create<@Suppress("DEPRECATION_ERROR") DokkaMultiModuleTask>("parent")
 
         val sourceOutputDirectory = childTask.outputDirectory.get().asFile
         sourceOutputDirectory.mkdirs()
@@ -80,7 +78,7 @@ class DokkaMultiModuleFileLayoutTest {
         subFolder.mkdirs()
         subFolder.resolve("other.file").writeText("other text")
 
-        parentTask.fileLayout.set(DokkaMultiModuleFileLayout { parent, _ ->
+        parentTask.fileLayout.set(@Suppress("DEPRECATION_ERROR") DokkaMultiModuleFileLayout { parent, _ ->
             parent.project.provider { parent.project.layout.projectDirectory.dir("target/output") }
         })
         parentTask.copyChildOutputDirectory(childTask)
@@ -127,9 +125,9 @@ class DokkaMultiModuleFileLayoutTest {
             .enableV1Plugin()
         project.plugins.apply("org.jetbrains.dokka")
 
-        val childTask = project.tasks.create<DokkaTask>("child")
-        val parentTask = project.tasks.create<DokkaMultiModuleTask>("parent")
-        parentTask.fileLayout.set(DokkaMultiModuleFileLayout { _, child ->
+        val childTask = project.tasks.create<@Suppress("DEPRECATION_ERROR") DokkaTask>("child")
+        val parentTask = project.tasks.create<@Suppress("DEPRECATION_ERROR") DokkaMultiModuleTask>("parent")
+        parentTask.fileLayout.set(@Suppress("DEPRECATION_ERROR") DokkaMultiModuleFileLayout { _, child ->
             child.outputDirectory.dir("subfolder")
         })
         assertFailsWith<DokkaException> { parentTask.copyChildOutputDirectory(childTask) }
@@ -141,9 +139,9 @@ class DokkaMultiModuleFileLayoutTest {
             .enableV1Plugin()
         project.plugins.apply("org.jetbrains.dokka")
 
-        val childTask = project.tasks.create<DokkaTask>("child")
-        val parentTask = project.tasks.create<DokkaMultiModuleTask>("parent")
-        parentTask.fileLayout.set(NoCopy)
+        val childTask = project.tasks.create<@Suppress("DEPRECATION_ERROR") DokkaTask>("child")
+        val parentTask = project.tasks.create<@Suppress("DEPRECATION_ERROR") DokkaMultiModuleTask>("parent")
+        parentTask.fileLayout.set(@Suppress("DEPRECATION_ERROR") DokkaMultiModuleFileLayout.NoCopy)
         parentTask.copyChildOutputDirectory(childTask)
     }
 }

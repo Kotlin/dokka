@@ -2,7 +2,6 @@
  * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
-import org.jetbrains.dokka.gradle.DokkaTask
 import org.jetbrains.dokka.gradle.kotlinSourceSet
 import org.jetbrains.dokka.base.DokkaBase
 import org.jetbrains.dokka.base.DokkaBaseConfiguration
@@ -26,7 +25,7 @@ dependencies {
     testImplementation(kotlin("test-junit"))
 }
 
-tasks.withType<DokkaTask>().configureEach {
+tasks.withType<@Suppress("DEPRECATION_ERROR") org.jetbrains.dokka.gradle.DokkaTask>().configureEach {
     moduleName.set("Basic Project")
     dokkaSourceSets {
         configureEach {
@@ -56,7 +55,7 @@ tasks.withType<DokkaTask>().configureEach {
         }
 
         register("myTest") {
-            kotlinSourceSet(kotlin.sourceSets["test"])
+            @Suppress("DEPRECATION_ERROR") kotlinSourceSet(kotlin.sourceSets["test"])
         }
     }
     suppressObviousFunctions.set(false)

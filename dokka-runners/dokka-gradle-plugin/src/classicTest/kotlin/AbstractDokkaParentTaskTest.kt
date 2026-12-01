@@ -27,7 +27,7 @@ class AbstractDokkaParentTaskTest {
 
     init {
         rootProject.subprojects_ {
-            tasks.create<DokkaTask>("dokkaTask")
+            tasks.create<@Suppress("DEPRECATION_ERROR") DokkaTask>("dokkaTask")
         }
     }
 
@@ -197,10 +197,10 @@ class AbstractDokkaParentTaskTest {
     }
 }
 
-internal abstract class TestDokkaParentTask : AbstractDokkaParentTask() {
+internal abstract class TestDokkaParentTask : @Suppress("DEPRECATION_ERROR") AbstractDokkaParentTask() {
     override fun buildDokkaConfiguration(): DokkaConfigurationImpl {
         throw NotImplementedError()
     }
 }
 
-private val Project.dokkaTask: DokkaTask get() = tasks.getByName<DokkaTask>("dokkaTask")
+private val Project.dokkaTask: @Suppress("DEPRECATION_ERROR") DokkaTask get() = tasks.getByName<@Suppress("DEPRECATION_ERROR") DokkaTask>("dokkaTask")

@@ -59,19 +59,19 @@ class GradleDokkaSourceSetBuilderTest {
         val sourceSet = GradleDokkaSourceSetBuilder("myName", project)
         assertNull(
             sourceSet.displayName.orNull,
-            "Expected no ${GradleDokkaSourceSetBuilder::displayName.name} being set by default"
+            "Expected no ${@Suppress("DEPRECATION_ERROR") GradleDokkaSourceSetBuilder::displayName.name} being set by default"
         )
 
         assertEquals(
             "myName", sourceSet.build().displayName,
             "Expected source set name being used for ${DokkaConfiguration.DokkaSourceSet::displayName.name} " +
-                    "after building source set with no ${GradleDokkaSourceSetBuilder::displayName.name} being set"
+                    "after building source set with no ${@Suppress("DEPRECATION_ERROR") GradleDokkaSourceSetBuilder::displayName.name} being set"
         )
 
         sourceSet.displayName.set("displayName")
         assertEquals(
             "displayName", sourceSet.build().displayName,
-            "Expected previously set ${GradleDokkaSourceSetBuilder::displayName.name} to be present after build"
+            "Expected previously set ${@Suppress("DEPRECATION_ERROR") GradleDokkaSourceSetBuilder::displayName.name} to be present after build"
         )
     }
 
@@ -118,8 +118,8 @@ class GradleDokkaSourceSetBuilderTest {
         sourceSet.dependsOn(sourceSet.DokkaSourceSetID("s3"))
         sourceSet.dependsOn(GradleDokkaSourceSetBuilder("s4", project))
         sourceSet.dependsOn(GradleDokkaSourceSetBuilder("s5", project).build())
-        sourceSet.dependsOn(createDefaultKotlinSourceSet("s6"))
-        sourceSet.dependsOn(DefaultAndroidSourceSet("s7", project, false))
+        @Suppress("DEPRECATION_ERROR") sourceSet.dependsOn(createDefaultKotlinSourceSet("s6"))
+        @Suppress("DEPRECATION_ERROR") sourceSet.dependsOn(DefaultAndroidSourceSet("s7", project, false))
 
         assertEquals(
             listOf(":/s1", ":/s2", ":/s3", ":/s4", ":/s5", ":/s6", ":/s7"),
@@ -162,13 +162,13 @@ class GradleDokkaSourceSetBuilderTest {
         val sourceSet = GradleDokkaSourceSetBuilder("", project)
         assertEquals(
             DokkaDefaults.includeNonPublic, sourceSet.build().includeNonPublic,
-            "Expected default value for ${GradleDokkaSourceSetBuilder::includeNonPublic.name}"
+            "Expected default value for ${@Suppress("DEPRECATION_ERROR") GradleDokkaSourceSetBuilder::includeNonPublic.name}"
         )
 
         sourceSet.includeNonPublic.set(!DokkaDefaults.includeNonPublic)
         assertEquals(
             !DokkaDefaults.includeNonPublic, sourceSet.build().includeNonPublic,
-            "Expected flipped value for ${GradleDokkaSourceSetBuilder::includeNonPublic.name}"
+            "Expected flipped value for ${@Suppress("DEPRECATION_ERROR") GradleDokkaSourceSetBuilder::includeNonPublic.name}"
         )
     }
 
@@ -177,14 +177,14 @@ class GradleDokkaSourceSetBuilderTest {
         val sourceSet = GradleDokkaSourceSetBuilder("", project)
         assertEquals(
             DokkaDefaults.documentedVisibilities, sourceSet.build().documentedVisibilities,
-            "Expected default value for ${GradleDokkaSourceSetBuilder::documentedVisibilities.name}"
+            "Expected default value for ${@Suppress("DEPRECATION_ERROR") GradleDokkaSourceSetBuilder::documentedVisibilities.name}"
         )
 
         val visibilities = setOf(DokkaConfiguration.Visibility.PRIVATE, DokkaConfiguration.Visibility.INTERNAL)
         sourceSet.documentedVisibilities.set(visibilities)
         assertEquals(
             visibilities, sourceSet.build().documentedVisibilities,
-            "Expected to see previously set value for ${GradleDokkaSourceSetBuilder::includeNonPublic.name}"
+            "Expected to see previously set value for ${@Suppress("DEPRECATION_ERROR") GradleDokkaSourceSetBuilder::includeNonPublic.name}"
         )
     }
 
@@ -193,13 +193,13 @@ class GradleDokkaSourceSetBuilderTest {
         val sourceSet = GradleDokkaSourceSetBuilder("", project)
         assertEquals(
             DokkaDefaults.reportUndocumented, sourceSet.build().reportUndocumented,
-            "Expected default value for ${GradleDokkaSourceSetBuilder::reportUndocumented.name}"
+            "Expected default value for ${@Suppress("DEPRECATION_ERROR") GradleDokkaSourceSetBuilder::reportUndocumented.name}"
         )
 
         sourceSet.reportUndocumented.set(!DokkaDefaults.reportUndocumented)
         assertEquals(
             !DokkaDefaults.reportUndocumented, sourceSet.build().reportUndocumented,
-            "Expected flipped value for ${GradleDokkaSourceSetBuilder::reportUndocumented.name}"
+            "Expected flipped value for ${@Suppress("DEPRECATION_ERROR") GradleDokkaSourceSetBuilder::reportUndocumented.name}"
         )
     }
 
@@ -208,13 +208,13 @@ class GradleDokkaSourceSetBuilderTest {
         val sourceSet = GradleDokkaSourceSetBuilder("", project)
         assertEquals(
             DokkaDefaults.jdkVersion, sourceSet.build().jdkVersion,
-            "Expected default value for ${GradleDokkaSourceSetBuilder::jdkVersion.name}"
+            "Expected default value for ${@Suppress("DEPRECATION_ERROR") GradleDokkaSourceSetBuilder::jdkVersion.name}"
         )
 
         sourceSet.jdkVersion.set(DokkaDefaults.jdkVersion + 1)
         assertEquals(
             DokkaDefaults.jdkVersion + 1, sourceSet.build().jdkVersion,
-            "Expected increased value for ${GradleDokkaSourceSetBuilder::jdkVersion.name}"
+            "Expected increased value for ${@Suppress("DEPRECATION_ERROR") GradleDokkaSourceSetBuilder::jdkVersion.name}"
         )
     }
 
@@ -224,7 +224,7 @@ class GradleDokkaSourceSetBuilderTest {
         assertEquals(emptySet(), sourceSet.build().sourceLinks, "Expected no default source links")
 
         sourceSet.sourceLinks.add(
-            GradleSourceLinkBuilder(project).apply {
+            @Suppress("DEPRECATION_ERROR") GradleSourceLinkBuilder(project).apply {
                 this.remoteLineSuffix.set("ls1")
                 this.localDirectory.set(project.file("p1"))
                 this.remoteUrl.set(URI("https://u1").toURL())
@@ -236,7 +236,7 @@ class GradleDokkaSourceSetBuilderTest {
             remoteUrl.set(URI("https://u2").toURL())
         }
 
-        sourceSet.sourceLink(project.closureOf<GradleSourceLinkBuilder> {
+        sourceSet.sourceLink(project.closureOf<@Suppress("DEPRECATION_ERROR") GradleSourceLinkBuilder> {
             this.remoteLineSuffix.set("ls3")
             this.localDirectory.set(project.file("p3"))
             this.remoteUrl.set(URI("https://u3").toURL())
@@ -270,7 +270,7 @@ class GradleDokkaSourceSetBuilderTest {
         val sourceSet = GradleDokkaSourceSetBuilder("", project)
         assertEquals(emptyList(), sourceSet.build().perPackageOptions, "Expected no default per package options")
 
-        sourceSet.perPackageOptions.add(GradlePackageOptionsBuilder(project).apply {
+        sourceSet.perPackageOptions.add(@Suppress("DEPRECATION_ERROR") GradlePackageOptionsBuilder(project).apply {
             this.matchingRegex.set("p1.*")
         })
 
@@ -278,7 +278,7 @@ class GradleDokkaSourceSetBuilderTest {
             matchingRegex.set("p2.*")
         }
 
-        sourceSet.perPackageOption(project.closureOf<GradlePackageOptionsBuilder> {
+        sourceSet.perPackageOption(project.closureOf<@Suppress("DEPRECATION_ERROR") GradlePackageOptionsBuilder> {
             this.matchingRegex.set("p3.*")
         })
 
@@ -310,7 +310,7 @@ class GradleDokkaSourceSetBuilderTest {
         )
 
         sourceSet.externalDocumentationLinks.add(
-            GradleExternalDocumentationLinkBuilder(project).apply {
+            @Suppress("DEPRECATION_ERROR") GradleExternalDocumentationLinkBuilder(project).apply {
                 this.url.set(URI("https://u1").toURL())
                 this.packageListUrl.set(URI("https://pl1").toURL())
             }
@@ -320,7 +320,7 @@ class GradleDokkaSourceSetBuilderTest {
             url.set(URI("https://u2").toURL())
         }
 
-        sourceSet.externalDocumentationLink(project.closureOf<GradleExternalDocumentationLinkBuilder> {
+        sourceSet.externalDocumentationLink(project.closureOf<@Suppress("DEPRECATION_ERROR") GradleExternalDocumentationLinkBuilder> {
             url.set(URI("https://u3").toURL())
         })
 

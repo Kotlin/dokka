@@ -10,7 +10,7 @@ import org.jetbrains.dokka.gradle.internal.DokkaBootstrapProxy
 import kotlin.reflect.KClass
 
 
-@Deprecated(DOKKA_V1_DEPRECATION_MESSAGE)
+@Deprecated(DOKKA_V1_DEPRECATION_MESSAGE, level = DeprecationLevel.ERROR)
 @Suppress("DeprecatedCallableAddReplaceWith")
 fun DokkaBootstrap(configuration: Configuration, bootstrapClass: KClass<out DokkaBootstrap>): DokkaBootstrap {
     return DokkaBootstrapProxy(
