@@ -67,6 +67,7 @@ internal fun getLanguageVersionSettings(
             AnalysisFlags.eagerResolveOfLightClasses to true,
         ),
         specificFeatures = listOfNotNull(
+            LanguageFeature.ContextSensitiveResolutionUsingExpectedType to LanguageFeature.State.ENABLED,
             if (isMultiplatformProject) LanguageFeature.MultiPlatformProjects to LanguageFeature.State.ENABLED else null
         ).toMap()
     )

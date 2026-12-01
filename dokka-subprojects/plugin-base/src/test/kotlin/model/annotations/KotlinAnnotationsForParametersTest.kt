@@ -15,6 +15,25 @@ import kotlin.test.assertTrue
 
 class KotlinAnnotationsForParametersTest : AbstractModelTest("/src/main/kotlin/annotations/Test.kt", "annotations") {
     @Test
+    fun `resolves context-sensitive enum annotation arguments`() {
+        inlineModelTest(
+            """
+            |enum class Mode { NONE }
+            |annotation class Marker(val value: Mode)
+            |@get:Marker(NONE)
+            |val shortForm: Int get() = 0
+            |@get:Marker(Mode.NONE)
+            |val qualifiedForm: Int get() = 0
+            """.trimIndent()
+        ) {
+            fun value(name: String) = (this / "annotations" / name).cast<DProperty>().getter!!
+                .extra[Annotations]!!.directAnnotations.values.single().single().params["value"]
+            assertTrue(value("qualifiedForm") is EnumValue)
+            assertEquals(value("qualifiedForm"), value("shortForm"))
+        }
+    }
+
+    @Test
     fun `generic receiver with annotations`() {
         inlineModelTest(
             """
