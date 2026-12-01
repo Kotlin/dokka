@@ -64,12 +64,6 @@ abstract class DokkaGeneratorWorker : WorkAction<DokkaGeneratorWorker.Parameters
         if (!outputDir.mkdirs() && !outputDir.isDirectory) {
             error("Failed to create Dokka output directory $outputDir")
         }
-
-        // workaround until https://github.com/Kotlin/dokka/pull/2867 is released
-        dokkaParameters.modules.forEach { module ->
-            val moduleDir = outputDir.resolve(module.relativePathToOutputDirectory)
-            moduleDir.mkdirs()
-        }
     }
 
     private fun executeDokkaGenerator(
