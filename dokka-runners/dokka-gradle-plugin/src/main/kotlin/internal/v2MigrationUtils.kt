@@ -47,7 +47,7 @@ private fun configureDokkaTaskConventions(project: Project) {
         outputDirectory.set(temporaryDir)
 
         logger.warn {
-            "warning: Dokka V1 migration helper task ${this@task.path} does nothing. Finish migration to Dokka Plugin V2 to remove this message."
+            "warning: DGPv1 migration helper task ${this@task.path} has been configured, but the task should not be used. Finish migrating to DGPv2 to resolve this warning."
         }
 
         doFirst("Disable Dokka V1 task") {
