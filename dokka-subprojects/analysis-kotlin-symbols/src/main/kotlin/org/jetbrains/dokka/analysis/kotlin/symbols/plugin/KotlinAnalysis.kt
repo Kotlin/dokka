@@ -52,6 +52,7 @@ internal fun getLanguageVersionSettings(
     languageVersionString: String?,
     apiVersionString: String?,
     isMultiplatformProject: Boolean,
+    contextSensitiveResolution: Boolean,
 ): LanguageVersionSettingsImpl {
     val languageVersion = LanguageVersion.fromVersionString(languageVersionString)
         ?: LanguageVersion.LATEST_STABLE
@@ -67,7 +68,8 @@ internal fun getLanguageVersionSettings(
             AnalysisFlags.eagerResolveOfLightClasses to true,
         ),
         specificFeatures = listOfNotNull(
-            LanguageFeature.ContextSensitiveResolutionUsingExpectedType to LanguageFeature.State.ENABLED,
+            if (contextSensitiveResolution)
+                LanguageFeature.ContextSensitiveResolutionUsingExpectedType to LanguageFeature.State.ENABLED else null,
             if (isMultiplatformProject) LanguageFeature.MultiPlatformProjects to LanguageFeature.State.ENABLED else null
         ).toMap()
     )
@@ -77,6 +79,7 @@ internal fun createAnalysisSession(
     sourceSets: List<DokkaConfiguration.DokkaSourceSet>,
     logger: DokkaLogger,
     projectDisposable: Disposable = Disposer.newDisposable("StandaloneAnalysisAPISession.project"),
+    contextSensitiveResolutionSourceSets: Set<String>,
     isSampleProject: Boolean = false
 ): KotlinAnalysis {
     val sourcesModule = mutableMapOf<DokkaConfiguration.DokkaSourceSet, KaSourceModule>()
@@ -128,6 +131,7 @@ internal fun createAnalysisSession(
                         languageVersionString = sourceSet.languageVersion,
                         apiVersionString = sourceSet.apiVersion,
                         isMultiplatformProject = isMultiplatformProject,
+                        contextSensitiveResolution = sourceSet.sourceSetID.toString() in contextSensitiveResolutionSourceSets,
                     )
                     platform = targetPlatform
                     moduleName = "<module ${sourceSet.displayName}>"
