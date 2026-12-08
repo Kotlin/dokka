@@ -19,7 +19,6 @@ class MigrationHelpersTest : FunSpec({
         val childProject = ProjectBuilder.builder()
             .withParent(parentProject)
             .build()
-            .enableV2Plugin()
             .enableV2Plugin(v2MigrationHelpers = true)
 
         parentProject.plugins.apply("org.jetbrains.dokka")
