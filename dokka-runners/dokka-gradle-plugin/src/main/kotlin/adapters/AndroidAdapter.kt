@@ -49,7 +49,7 @@ abstract class AndroidAdapter @Inject constructor(
                 androidExt.bootClasspath()
             )
 
-            if (currentAgpVersion.startsWith("9.")) {
+            if ((agpMajorVersion(currentAgpVersion) ?: 0) >= 9) {
                 // Lower AGP versions are bugged and return too many src dirs
                 // https://issuetracker.google.com/issues/461736989
                 // which triggers https://github.com/Kotlin/dokka/issues/3701
@@ -103,12 +103,17 @@ abstract class AndroidAdapter @Inject constructor(
             // If it's missing, fallback to the deprecated `com.android.builder.model.Version`.
             // This can be simplified when AGP8 is the minimum supported version.
 
+            // A missing class throws NoClassDefFoundError, which is a LinkageError, not an Exception.
             try {
                 com.android.Version.ANDROID_GRADLE_PLUGIN_VERSION
+            } catch (_: LinkageError) {
+                null
             } catch (_: Exception) {
                 null
             } ?: try {
                 com.android.builder.model.Version.ANDROID_GRADLE_PLUGIN_VERSION
+            } catch (_: LinkageError) {
+                null
             } catch (_: Exception) {
                 null
             }
@@ -119,6 +124,15 @@ abstract class AndroidAdapter @Inject constructor(
 
 
 private val logger = Logging.getLogger(AndroidAdapter::class.java)
+
+
+/**
+ * Get the major version of an AGP version, e.g. `9` for `9.0.0-alpha01`.
+ *
+ * @returns `null` if the major version could not be determined.
+ */
+internal fun agpMajorVersion(agpVersion: String): Int? =
+    agpVersion.substringBefore('.').toIntOrNull()
 
 
 /** Create a [AndroidExtensionWrapper] */
