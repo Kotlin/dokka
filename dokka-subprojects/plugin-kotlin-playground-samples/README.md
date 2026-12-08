@@ -40,7 +40,7 @@ dependencies {
             <plugin>
                 <groupId>org.jetbrains.dokka</groupId>
                 <artifactId>kotlin-playground-samples-plugin</artifactId>
-                <version>2.3.0</version>
+                <version>2.3.1</version>
             </plugin>
         </dokkaPlugins>
     </configuration>

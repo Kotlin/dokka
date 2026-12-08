@@ -1,6 +1,6 @@
 plugins {
     kotlin("multiplatform") version "2.3.21"
-    id("org.jetbrains.dokka") version "2.3.0"
+    id("org.jetbrains.dokka") version "2.3.1"
 }
 
 group = "org.dokka.example"
