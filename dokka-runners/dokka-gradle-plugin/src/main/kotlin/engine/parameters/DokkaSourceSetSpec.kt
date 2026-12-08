@@ -339,6 +339,10 @@ constructor(
     @get:Optional
     abstract val languageVersion: Property<String>
 
+    @get:Input
+    @get:Optional
+    internal abstract val contextSensitiveResolution: Property<Boolean>
+
     /**
      * [Kotlin API version](https://kotlinlang.org/docs/compatibility-modes.html)
      * used for setting up analysis and [`@sample`](https://kotlinlang.org/docs/kotlin-doc.html#sample-identifier)

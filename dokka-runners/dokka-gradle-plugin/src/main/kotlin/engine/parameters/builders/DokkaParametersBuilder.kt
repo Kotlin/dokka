@@ -4,6 +4,9 @@
 package org.jetbrains.dokka.gradle.engine.parameters.builders
 
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.putJsonArray
 import org.gradle.api.Project
 import org.gradle.api.file.ArchiveOperations
 import org.gradle.api.file.FileCollection
@@ -47,7 +50,21 @@ internal class DokkaParametersBuilder(
         val suppressObviousFunctions = spec.suppressObviousFunctions.get()
         val suppressInheritedMembers = spec.suppressInheritedMembers.get()
         val finalizeCoroutines = spec.finalizeCoroutines.get()
-        val pluginsConfiguration = spec.pluginsConfiguration.toSet()
+        val pluginsConfiguration = spec.pluginsConfiguration.toSet().map(::build).toMutableList()
+        val optedIn = spec.dokkaSourceSets.filter {
+            !it.suppress.get() && it.contextSensitiveResolution.getOrElse(false)
+        }
+        if (optedIn.isNotEmpty()) {
+            pluginsConfiguration += PluginConfigurationImpl(
+                fqPluginName = "org.jetbrains.dokka.analysis.kotlin.symbols.plugin.SymbolsAnalysisPlugin",
+                serializationFormat = DokkaConfiguration.SerializationFormat.JSON,
+                values = buildJsonObject {
+                    putJsonArray("contextSensitiveResolutionSourceSets") {
+                        optedIn.forEach { add(it.sourceSetId.get().name) }
+                    }
+                }.toString(),
+            )
+        }
 
         val pluginsClasspath = buildPluginsClasspath(
             plugins = spec.pluginsClasspath,
@@ -63,7 +80,7 @@ internal class DokkaParametersBuilder(
             offlineMode = offlineMode,
             sourceSets = sourceSets,
             pluginsClasspath = pluginsClasspath,
-            pluginsConfiguration = pluginsConfiguration.map(::build),
+            pluginsConfiguration = pluginsConfiguration,
             modules = buildModuleDescriptors(moduleDescriptorDirs),
             failOnWarning = failOnWarning,
             delayTemplateSubstitution = delayTemplateSubstitution,
