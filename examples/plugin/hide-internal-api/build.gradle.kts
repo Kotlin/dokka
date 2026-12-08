@@ -5,7 +5,7 @@ import java.net.URI
 
 plugins {
     kotlin("jvm") version "2.4.0"
-    id("org.jetbrains.dokka") version "2.3.0"
+    id("org.jetbrains.dokka") version "2.3.1"
     `maven-publish`
     signing
 }

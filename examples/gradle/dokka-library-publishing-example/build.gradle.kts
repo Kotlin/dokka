@@ -4,7 +4,7 @@
 
 plugins {
     kotlin("jvm") version "2.3.21"
-    id("org.jetbrains.dokka") version "2.3.0"
+    id("org.jetbrains.dokka") version "2.3.1"
     `java-library`
     `maven-publish`
 }
