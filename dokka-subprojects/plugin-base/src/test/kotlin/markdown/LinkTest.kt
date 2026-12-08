@@ -2037,6 +2037,46 @@ class LinkTest : BaseAbstractTest() {
         }
     }
 
+    @Test
+    fun `link to annotation constructor property with param tag`() {
+        testInline(
+            """
+            |/src/main/kotlin/Test.kt
+            |package example
+            |
+            |/**
+            | * The value is stored under [typeName] and match.
+            | * @param typeName the type name.
+            | */
+            |@Target(AnnotationTarget.CLASS)
+            |annotation class AnnotationConstructorParameterLink(
+            |    val typeName: String,
+            |)
+            |
+        """.trimMargin(),
+            configuration
+        ) {
+            documentablesMergingStage = { module ->
+                val annotation = module.packages.flatMap { it.classlikes }.first() as DAnnotation
+                val docs = annotation.documentation.values.first()
+                val link = docs.dfs { it is DocumentationLink } as DocumentationLink
+
+                assertEquals(
+                    DRI(
+                        packageName = "example",
+                        classNames = "AnnotationConstructorParameterLink",
+                        callable = Callable(
+                            "typeName",
+                            params = emptyList(),
+                            isProperty = true
+                        )
+                    ),
+                    link.dri
+                )
+            }
+        }
+    }
+
     private fun DModule.getLinkDRIFrom(name: String): DRI? {
         val doc = this.dfs { it.name == name }?.documentation?.values?.single()
             ?: throw IllegalStateException("Can't find documentation for declaration '$name'")
