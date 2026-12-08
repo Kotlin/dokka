@@ -4,7 +4,7 @@
 
 plugins {
     kotlin("jvm") version "2.3.21"
-    id("org.jetbrains.dokka") version "2.3.0"
+    id("org.jetbrains.dokka") version "2.3.1"
 }
 
 repositories {
@@ -15,11 +15,11 @@ dependencies {
     testImplementation(kotlin("test-junit"))
 
     // Will apply the plugin to all Dokka tasks
-    dokkaPlugin("org.jetbrains.dokka:kotlin-as-java-plugin:2.3.0")
+    dokkaPlugin("org.jetbrains.dokka:kotlin-as-java-plugin:2.3.1")
 
     // Will apply the plugin only to the `:dokkaHtml` task
-    //dokkaHtmlPlugin("org.jetbrains.dokka:kotlin-as-java-plugin:2.3.0")
+    //dokkaHtmlPlugin("org.jetbrains.dokka:kotlin-as-java-plugin:2.3.1")
 
     // Will apply the plugin only to the `:dokkaGfm` task
-    //dokkaGfmPlugin("org.jetbrains.dokka:kotlin-as-java-plugin:2.3.0")
+    //dokkaGfmPlugin("org.jetbrains.dokka:kotlin-as-java-plugin:2.3.1")
 }
