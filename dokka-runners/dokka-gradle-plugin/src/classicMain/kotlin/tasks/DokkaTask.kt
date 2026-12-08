@@ -11,8 +11,8 @@ import org.jetbrains.dokka.DokkaConfigurationImpl
 import org.jetbrains.dokka.build
 
 @CacheableTask
-@Deprecated(DOKKA_V1_DEPRECATION_MESSAGE)
-abstract class DokkaTask : @Suppress("DEPRECATION") AbstractDokkaLeafTask() {
+@Deprecated(DOKKA_V1_DEPRECATION_MESSAGE, level = DeprecationLevel.ERROR)
+abstract class DokkaTask : @Suppress("DEPRECATION_ERROR") AbstractDokkaLeafTask() {
     override fun buildDokkaConfiguration(): DokkaConfigurationImpl =
         DokkaConfigurationImpl(
             moduleName = moduleName.get(),

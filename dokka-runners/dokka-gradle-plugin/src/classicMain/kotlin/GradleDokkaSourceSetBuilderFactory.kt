@@ -7,10 +7,10 @@ package org.jetbrains.dokka.gradle
 import org.gradle.api.NamedDomainObjectFactory
 
 @Suppress("ObjectLiteralToLambda") // Will fail at runtime in Gradle versions <= 6.6
-@Deprecated(DOKKA_V1_DEPRECATION_MESSAGE)
-fun @Suppress("DEPRECATION") AbstractDokkaTask.gradleDokkaSourceSetBuilderFactory()
-        : NamedDomainObjectFactory<@Suppress("DEPRECATION") GradleDokkaSourceSetBuilder> =
+@Deprecated(DOKKA_V1_DEPRECATION_MESSAGE, level = DeprecationLevel.ERROR)
+fun @Suppress("DEPRECATION_ERROR") AbstractDokkaTask.gradleDokkaSourceSetBuilderFactory()
+        : NamedDomainObjectFactory<@Suppress("DEPRECATION_ERROR") GradleDokkaSourceSetBuilder> =
     NamedDomainObjectFactory { name ->
-        @Suppress("DEPRECATION")
+        @Suppress("DEPRECATION_ERROR")
         GradleDokkaSourceSetBuilder(name, project, DokkaSourceSetIdFactory())
     }

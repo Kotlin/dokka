@@ -13,7 +13,6 @@ import org.gradle.api.Project
 import org.gradle.api.artifacts.Configuration
 import org.gradle.api.artifacts.DependencySet
 import org.jetbrains.dokka.gradle.GradleDokkaSourceSetBuilder
-import org.jetbrains.dokka.gradle.GradleExternalDocumentationLinkBuilder
 
 
 /**
@@ -73,6 +72,6 @@ fun <T> NamedDomainObjectContainer<T>.register_(
     register(name, configure)
 
 
-fun GradleDokkaSourceSetBuilder.externalDocumentationLink_(
-    action: GradleExternalDocumentationLinkBuilder.() -> Unit
+fun @Suppress("DEPRECATION_ERROR") GradleDokkaSourceSetBuilder.externalDocumentationLink_(
+    action: @Suppress("DEPRECATION_ERROR") org.jetbrains.dokka.gradle.GradleExternalDocumentationLinkBuilder.() -> Unit
 ) = externalDocumentationLink(action)

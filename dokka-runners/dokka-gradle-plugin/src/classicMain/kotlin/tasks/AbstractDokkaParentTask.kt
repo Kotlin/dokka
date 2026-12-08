@@ -21,15 +21,15 @@ private const val DEPRECATION_MESSAGE = """
 """
 
 @DisableCachingByDefault(because = "Abstract super-class, not to be instantiated directly")
-@Deprecated(DOKKA_V1_DEPRECATION_MESSAGE)
-abstract class AbstractDokkaParentTask : @Suppress("DEPRECATION") AbstractDokkaTask() {
+@Deprecated(DOKKA_V1_DEPRECATION_MESSAGE, level = DeprecationLevel.ERROR)
+abstract class AbstractDokkaParentTask : @Suppress("DEPRECATION_ERROR") AbstractDokkaTask() {
 
     @get:Internal
     internal var childDokkaTaskPaths: Set<String> = emptySet()
         private set
 
     @get:Nested
-    internal val childDokkaTasks: Set<@Suppress("DEPRECATION") AbstractDokkaTask>
+    internal val childDokkaTasks: Set<@Suppress("DEPRECATION_ERROR") AbstractDokkaTask>
         get() = childDokkaTaskPaths
             .mapNotNull { path -> project.tasks.findByPath(path) }
             .map(::checkIsAbstractDokkaTask)
@@ -37,12 +37,12 @@ abstract class AbstractDokkaParentTask : @Suppress("DEPRECATION") AbstractDokkaT
 
     /* By task reference */
     @Deprecated(message = DEPRECATION_MESSAGE, level = DeprecationLevel.WARNING)
-    fun addChildTask(task: @Suppress("DEPRECATION") AbstractDokkaTask) {
+    fun addChildTask(task: @Suppress("DEPRECATION_ERROR") AbstractDokkaTask) {
         childDokkaTaskPaths = childDokkaTaskPaths + task.path
     }
 
     @Deprecated(message = DEPRECATION_MESSAGE, level = DeprecationLevel.WARNING)
-    fun removeChildTask(task:@Suppress("DEPRECATION")  AbstractDokkaTask) {
+    fun removeChildTask(task: @Suppress("DEPRECATION_ERROR") AbstractDokkaTask) {
         childDokkaTaskPaths = childDokkaTaskPaths - task.path
     }
 
@@ -101,13 +101,13 @@ abstract class AbstractDokkaParentTask : @Suppress("DEPRECATION") AbstractDokkaT
         }
     }
 
-    private fun checkIsAbstractDokkaTask(task: Task): @Suppress("DEPRECATION") AbstractDokkaTask {
-        if (task is @kotlin.Suppress("DEPRECATION") AbstractDokkaTask) {
+    private fun checkIsAbstractDokkaTask(task: Task): @Suppress("DEPRECATION_ERROR") AbstractDokkaTask {
+        if (task is @kotlin.Suppress("DEPRECATION_ERROR") AbstractDokkaTask) {
             return task
         }
         throw IllegalArgumentException(
-            "Only tasks of type ${@Suppress("DEPRECATION") AbstractDokkaTask::class.java.name} can be added as child for " +
-                    "${@Suppress("DEPRECATION") AbstractDokkaParentTask::class.java.name} tasks.\n" +
+            "Only tasks of type ${@Suppress("DEPRECATION_ERROR") AbstractDokkaTask::class.java.name} can be added as child for " +
+                    "${@Suppress("DEPRECATION_ERROR") AbstractDokkaParentTask::class.java.name} tasks.\n" +
                     "Found task ${task.path} of type ${task::class.java.name} added to $path"
         )
     }

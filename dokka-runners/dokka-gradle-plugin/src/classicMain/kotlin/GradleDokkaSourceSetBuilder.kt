@@ -44,7 +44,7 @@ import java.net.URL
  * }
  * ```
  */
-@Deprecated(DOKKA_V1_DEPRECATION_MESSAGE)
+@Deprecated(DOKKA_V1_DEPRECATION_MESSAGE, level = DeprecationLevel.ERROR)
 open class GradleDokkaSourceSetBuilder(
     @Transient @get:Input val name: String,
     @Transient @get:Internal internal val project: Project,
@@ -189,8 +189,8 @@ open class GradleDokkaSourceSetBuilder(
      * Prefer using [sourceLink] action/closure for adding source links.
      */
     @Nested
-    val sourceLinks: SetProperty<@Suppress("DEPRECATION") GradleSourceLinkBuilder> =
-        project.objects.setProperty<@Suppress("DEPRECATION") GradleSourceLinkBuilder>()
+    val sourceLinks: SetProperty<@Suppress("DEPRECATION_ERROR") GradleSourceLinkBuilder> =
+        project.objects.setProperty<@Suppress("DEPRECATION_ERROR") GradleSourceLinkBuilder>()
             .convention(emptySet())
 
     /**
@@ -199,8 +199,8 @@ open class GradleDokkaSourceSetBuilder(
      * @see GradlePackageOptionsBuilder for details
      */
     @Nested
-    val perPackageOptions: ListProperty<@Suppress("DEPRECATION") GradlePackageOptionsBuilder> =
-        project.objects.listProperty<@Suppress("DEPRECATION") GradlePackageOptionsBuilder>()
+    val perPackageOptions: ListProperty<@Suppress("DEPRECATION_ERROR") GradlePackageOptionsBuilder> =
+        project.objects.listProperty<@Suppress("DEPRECATION_ERROR") GradlePackageOptionsBuilder>()
             .convention(emptyList())
 
     /**
@@ -209,8 +209,8 @@ open class GradleDokkaSourceSetBuilder(
      * Prefer using [externalDocumentationLink] action/closure for adding links.
      */
     @Nested
-    val externalDocumentationLinks: SetProperty<@Suppress("DEPRECATION") GradleExternalDocumentationLinkBuilder> =
-        project.objects.setProperty<@Suppress("DEPRECATION") GradleExternalDocumentationLinkBuilder>()
+    val externalDocumentationLinks: SetProperty<@Suppress("DEPRECATION_ERROR") GradleExternalDocumentationLinkBuilder> =
+        project.objects.setProperty<@Suppress("DEPRECATION_ERROR") GradleExternalDocumentationLinkBuilder>()
             .convention(emptySet())
 
     /**
@@ -358,7 +358,7 @@ open class GradleDokkaSourceSetBuilder(
     /**
      * Convenient override to **append** source sets to [dependentSourceSets]
      */
-    fun dependsOn(sourceSet: @Suppress("DEPRECATION") GradleDokkaSourceSetBuilder) {
+    fun dependsOn(sourceSet: @Suppress("DEPRECATION_ERROR") GradleDokkaSourceSetBuilder) {
         dependsOn(sourceSet.sourceSetID)
     }
 
@@ -403,8 +403,8 @@ open class GradleDokkaSourceSetBuilder(
      * @see [GradleSourceLinkBuilder] for details.
      */
     @Suppress("DEPRECATION")
-    fun sourceLink(c: Closure<in GradleSourceLinkBuilder>) {
-        val configured = org.gradle.util.ConfigureUtil.configure(c, GradleSourceLinkBuilder(project))
+    fun sourceLink(c: Closure<in @Suppress("DEPRECATION_ERROR") GradleSourceLinkBuilder>) {
+        val configured = org.gradle.util.ConfigureUtil.configure(c, @Suppress("DEPRECATION_ERROR") GradleSourceLinkBuilder(project))
         sourceLinks.add(configured)
     }
 
@@ -413,8 +413,8 @@ open class GradleDokkaSourceSetBuilder(
      *
      * @see [GradleSourceLinkBuilder] for details.
      */
-    fun sourceLink(action: Action<in @Suppress("DEPRECATION") GradleSourceLinkBuilder>) {
-        val sourceLink = @Suppress("DEPRECATION") GradleSourceLinkBuilder(project)
+    fun sourceLink(action: Action<in @Suppress("DEPRECATION_ERROR") GradleSourceLinkBuilder>) {
+        val sourceLink = @Suppress("DEPRECATION_ERROR") GradleSourceLinkBuilder(project)
         action.execute(sourceLink)
         sourceLinks.add(sourceLink)
     }
@@ -425,8 +425,8 @@ open class GradleDokkaSourceSetBuilder(
      * @see [GradlePackageOptionsBuilder] for details.
      */
     @Suppress("DEPRECATION")
-    fun perPackageOption(c: Closure<in GradlePackageOptionsBuilder>) {
-        val configured = org.gradle.util.ConfigureUtil.configure(c, GradlePackageOptionsBuilder(project))
+    fun perPackageOption(c: Closure<in @Suppress("DEPRECATION_ERROR") GradlePackageOptionsBuilder>) {
+        val configured = org.gradle.util.ConfigureUtil.configure(c, @Suppress("DEPRECATION_ERROR") GradlePackageOptionsBuilder(project))
         perPackageOptions.add(configured)
     }
 
@@ -435,8 +435,8 @@ open class GradleDokkaSourceSetBuilder(
      *
      * @see [GradlePackageOptionsBuilder] for details.
      */
-    fun perPackageOption(action: Action<in @Suppress("DEPRECATION") GradlePackageOptionsBuilder>) {
-        val option = @Suppress("DEPRECATION") GradlePackageOptionsBuilder(project)
+    fun perPackageOption(action: Action<in @Suppress("DEPRECATION_ERROR") GradlePackageOptionsBuilder>) {
+        val option = @Suppress("DEPRECATION_ERROR") GradlePackageOptionsBuilder(project)
         action.execute(option)
         perPackageOptions.add(option)
     }
@@ -447,8 +447,8 @@ open class GradleDokkaSourceSetBuilder(
      * @see [GradleExternalDocumentationLinkBuilder] for details.
      */
     @Suppress("DEPRECATION")
-    fun externalDocumentationLink(c: Closure<in GradleExternalDocumentationLinkBuilder>) {
-        val link = org.gradle.util.ConfigureUtil.configure(c, GradleExternalDocumentationLinkBuilder(project))
+    fun externalDocumentationLink(c: Closure<in @Suppress("DEPRECATION_ERROR") GradleExternalDocumentationLinkBuilder>) {
+        val link = org.gradle.util.ConfigureUtil.configure(c, @Suppress("DEPRECATION_ERROR") GradleExternalDocumentationLinkBuilder(project))
         externalDocumentationLinks.add(link)
     }
 
@@ -457,8 +457,8 @@ open class GradleDokkaSourceSetBuilder(
      *
      * See [GradleExternalDocumentationLinkBuilder] for details.
      */
-    fun externalDocumentationLink(action: Action<in @Suppress("DEPRECATION") GradleExternalDocumentationLinkBuilder>) {
-        val link = @Suppress("DEPRECATION") GradleExternalDocumentationLinkBuilder(project)
+    fun externalDocumentationLink(action: Action<in @Suppress("DEPRECATION_ERROR") GradleExternalDocumentationLinkBuilder>) {
+        val link = @Suppress("DEPRECATION_ERROR") GradleExternalDocumentationLinkBuilder(project)
         action.execute(link)
         externalDocumentationLinks.add(link)
     }
@@ -475,7 +475,7 @@ open class GradleDokkaSourceSetBuilder(
      */
     fun externalDocumentationLink(url: URL, packageListUrl: URL? = null) {
         externalDocumentationLinks.add(
-            @Suppress("DEPRECATION") GradleExternalDocumentationLinkBuilder(project).apply {
+            @Suppress("DEPRECATION_ERROR") GradleExternalDocumentationLinkBuilder(project).apply {
                 this.url.convention(url)
                 if (packageListUrl != null) {
                     this.packageListUrl.convention(packageListUrl)
