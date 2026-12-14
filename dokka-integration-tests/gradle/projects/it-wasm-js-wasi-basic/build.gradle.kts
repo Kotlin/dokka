@@ -2,7 +2,6 @@
  * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
-import org.jetbrains.dokka.gradle.DokkaTask
 import java.net.URL
 
 plugins {
@@ -37,7 +36,7 @@ kotlin {
     wasmWasi()
 }
 
-tasks.withType<DokkaTask>().configureEach {
+tasks.withType<@Suppress("DEPRECATION_ERROR") org.jetbrains.dokka.gradle.DokkaTask>().configureEach {
     dokkaSourceSets {
         configureEach {
             externalDocumentationLink {

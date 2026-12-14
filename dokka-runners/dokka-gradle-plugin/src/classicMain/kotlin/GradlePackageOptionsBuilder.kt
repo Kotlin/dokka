@@ -33,7 +33,7 @@ import org.jetbrains.dokka.PackageOptionsImpl
  * }
  * ```
  */
-@Deprecated(DOKKA_V1_DEPRECATION_MESSAGE)
+@Deprecated(DOKKA_V1_DEPRECATION_MESSAGE, level = DeprecationLevel.ERROR)
 class GradlePackageOptionsBuilder(
     @Transient @get:Internal internal val project: Project
 ) : DokkaConfigurationBuilder<PackageOptionsImpl> {

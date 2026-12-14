@@ -23,7 +23,7 @@ class DokkaTaskTest {
             .enableV1Plugin()
         project.plugins.apply("org.jetbrains.dokka")
 
-        val task = project.tasks.create<DokkaTask>("dokkaTask")
+        val task = project.tasks.create<@Suppress("DEPRECATION_ERROR") DokkaTask>("dokkaTask")
         project.configurations.all_ { withDependencies_ { clear() } }
 
         task.dokkaSourceSets.register("main")
@@ -45,7 +45,7 @@ class DokkaTaskTest {
             .enableV1Plugin()
         project.plugins.apply("org.jetbrains.dokka")
 
-        val task = project.tasks.create<DokkaTask>("dokkaTask")
+        val task = project.tasks.create<@Suppress("DEPRECATION_ERROR") DokkaTask>("dokkaTask")
         project.configurations.all_ { withDependencies_ { clear() } }
 
         task.dokkaSourceSets.register("main")

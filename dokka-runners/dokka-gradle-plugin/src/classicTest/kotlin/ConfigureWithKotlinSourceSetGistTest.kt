@@ -114,7 +114,7 @@ class ConfigureWithKotlinSourceSetGistTest {
         }
 
         val dokkaSourceSet = GradleDokkaSourceSetBuilder("main", project)
-        dokkaSourceSet.kotlinSourceSet(mainSourceSet)
+        @Suppress("DEPRECATION_ERROR") dokkaSourceSet.kotlinSourceSet(mainSourceSet)
 
         assertEquals(
             listOf(project.file("src/main/kotlin"), project.file("src/main/java")),

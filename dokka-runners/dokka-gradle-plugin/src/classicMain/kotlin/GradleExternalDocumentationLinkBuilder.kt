@@ -37,7 +37,7 @@ import java.net.URL
  * }
  * ```
  */
-@Deprecated(DOKKA_V1_DEPRECATION_MESSAGE)
+@Deprecated(DOKKA_V1_DEPRECATION_MESSAGE, level = DeprecationLevel.ERROR)
 class GradleExternalDocumentationLinkBuilder(
     @Transient @get:Internal internal val project: Project
 ) : DokkaConfigurationBuilder<ExternalDocumentationLinkImpl> {

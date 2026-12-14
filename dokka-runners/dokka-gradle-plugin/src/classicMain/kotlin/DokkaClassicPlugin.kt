@@ -18,7 +18,7 @@ import org.jetbrains.dokka.gradle.DOKKA_V1_DEPRECATION_MESSAGE
  *
  * This plugin is planned for removal, see https://youtrack.jetbrains.com/issue/KT-71027/Remove-Dokka-Gradle-Plugin-v1
  */
-@Deprecated(DOKKA_V1_DEPRECATION_MESSAGE)
+@Deprecated(DOKKA_V1_DEPRECATION_MESSAGE, level = DeprecationLevel.ERROR)
 open class DokkaClassicPlugin : Plugin<Project> {
     override fun apply(project: Project) {
         if (GradleVersion.version(project.gradle.gradleVersion) < GradleVersion.version("5.6")) {
@@ -65,11 +65,11 @@ open class DokkaClassicPlugin : Plugin<Project> {
         name: String,
         multiModuleTaskSupported: Boolean = true,
         allModulesPageAndTemplateProcessing: Dependency = project.dokkaArtifacts.allModulesPage,
-        configuration: @Suppress("DEPRECATION") AbstractDokkaTask.() -> Unit = {}
+        configuration: @Suppress("DEPRECATION_ERROR") AbstractDokkaTask.() -> Unit = {}
     ) {
         project.maybeCreateDokkaPluginConfiguration(name)
         project.maybeCreateDokkaRuntimeConfiguration(name)
-        project.tasks.register<@Suppress("DEPRECATION") DokkaTask>(name) {
+        project.tasks.register<@Suppress("DEPRECATION_ERROR") DokkaTask>(name) {
             configuration()
         }
 
@@ -77,7 +77,7 @@ open class DokkaClassicPlugin : Plugin<Project> {
             val partialName = "${name}Partial"
             project.maybeCreateDokkaPluginConfiguration(partialName)
             project.maybeCreateDokkaRuntimeConfiguration(partialName)
-            project.tasks.register<@Suppress("DEPRECATION") DokkaTaskPartial>(partialName) {
+            project.tasks.register<@Suppress("DEPRECATION_ERROR") DokkaTaskPartial>(partialName) {
                 configuration()
             }
         }
@@ -88,7 +88,7 @@ open class DokkaClassicPlugin : Plugin<Project> {
                 project.maybeCreateDokkaPluginConfiguration(multiModuleName, setOf(allModulesPageAndTemplateProcessing))
                 project.maybeCreateDokkaRuntimeConfiguration(multiModuleName)
 
-                project.tasks.register<@Suppress("DEPRECATION") DokkaMultiModuleTask>(multiModuleName) {
+                project.tasks.register<@Suppress("DEPRECATION_ERROR") DokkaMultiModuleTask>(multiModuleName) {
                     @Suppress("DEPRECATION")
                     addSubprojectChildTasks("${name}Partial")
                     configuration()
@@ -105,7 +105,7 @@ open class DokkaClassicPlugin : Plugin<Project> {
                 }
             }
 
-            project.tasks.register<@Suppress("DEPRECATION") DokkaCollectorTask>("${name}Collector") {
+            project.tasks.register<@Suppress("DEPRECATION_ERROR") DokkaCollectorTask>("${name}Collector") {
                 @Suppress("DEPRECATION")
                 addSubprojectChildTasks(name)
                 description =
@@ -115,7 +115,7 @@ open class DokkaClassicPlugin : Plugin<Project> {
     }
 
     private fun Project.configureEachAbstractDokkaTask() {
-        tasks.withType<@Suppress("DEPRECATION") AbstractDokkaTask>().configureEach task@{
+        tasks.withType<@Suppress("DEPRECATION_ERROR") AbstractDokkaTask>().configureEach task@{
             val formatClassifier = name.removePrefix("dokka").decapitalize()
             outputDirectory.convention(project.layout.buildDirectory.dir("dokka/$formatClassifier"))
             cacheRoot.convention(project.layout.dir(providers.provider { DokkaDefaults.cacheRoot }))
@@ -126,7 +126,7 @@ open class DokkaClassicPlugin : Plugin<Project> {
     }
 
     private fun Project.configureEachDokkaMultiModuleTask() {
-        tasks.withType<@Suppress("DEPRECATION") DokkaMultiModuleTask>().configureEach {
+        tasks.withType<@Suppress("DEPRECATION_ERROR") DokkaMultiModuleTask>().configureEach {
             sourceChildOutputDirectories.from({ childDokkaTasks.map { it.outputDirectory } })
         }
     }

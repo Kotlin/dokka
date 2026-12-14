@@ -1,8 +1,6 @@
 /*
  * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
-import org.jetbrains.dokka.gradle.DokkaTask
-import org.jetbrains.dokka.gradle.kotlinSourceSet
 import org.jetbrains.dokka.base.DokkaBase
 import org.jetbrains.dokka.base.DokkaBaseConfiguration
 import org.jetbrains.dokka.DokkaConfiguration
@@ -21,7 +19,7 @@ buildscript {
 }
 
 fun createTask(name: String) {
-    tasks.register(name, org.jetbrains.dokka.gradle.DokkaTask::class) {
+    tasks.register(name, @Suppress("DEPRECATION_ERROR") org.jetbrains.dokka.gradle.DokkaTask::class) {
         dokkaSourceSets {
             moduleName.set("Some example")
             // create a new source set

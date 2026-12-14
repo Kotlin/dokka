@@ -14,7 +14,7 @@ import java.io.File
  * @see org.jetbrains.dokka.gradle.DokkaMultiModuleFileLayout.NoCopy
  * @see org.jetbrains.dokka.gradle.DokkaMultiModuleFileLayout.CompactInParent
  */
-@Deprecated(DOKKA_V1_DEPRECATION_MESSAGE)
+@Deprecated(DOKKA_V1_DEPRECATION_MESSAGE, level = DeprecationLevel.ERROR)
 fun interface DokkaMultiModuleFileLayout {
 
     /**
@@ -24,18 +24,18 @@ fun interface DokkaMultiModuleFileLayout {
      * be unique for all registered child tasks.
      */
     fun targetChildOutputDirectory(
-        parent: @Suppress("DEPRECATION") DokkaMultiModuleTask,
-        child: @Suppress("DEPRECATION") AbstractDokkaTask
+        parent: @Suppress("DEPRECATION_ERROR") DokkaMultiModuleTask,
+        child: @Suppress("DEPRECATION_ERROR") AbstractDokkaTask
     ): Provider<Directory>
 
     /**
      * Will link to the original [AbstractDokkaTask.outputDirectory]. This requires no copying of the output files.
      */
-    @Deprecated(DOKKA_V1_DEPRECATION_MESSAGE)
-    object NoCopy : @Suppress("DEPRECATION") DokkaMultiModuleFileLayout {
+    @Deprecated(DOKKA_V1_DEPRECATION_MESSAGE, level = DeprecationLevel.ERROR)
+    object NoCopy : @Suppress("DEPRECATION_ERROR") DokkaMultiModuleFileLayout {
         override fun targetChildOutputDirectory(
-            parent: @Suppress("DEPRECATION") DokkaMultiModuleTask,
-            child: @Suppress("DEPRECATION") AbstractDokkaTask
+            parent: @Suppress("DEPRECATION_ERROR") DokkaMultiModuleTask,
+            child: @Suppress("DEPRECATION_ERROR") AbstractDokkaTask
         ): Provider<Directory> = child.outputDirectory
     }
 
@@ -46,11 +46,11 @@ fun interface DokkaMultiModuleFileLayout {
      * :parentProject:firstAncestor:secondAncestor will be be resolved to
      * {parent output directory}/firstAncestor/secondAncestor
      */
-    @Deprecated(DOKKA_V1_DEPRECATION_MESSAGE)
-    object CompactInParent : @Suppress("DEPRECATION") DokkaMultiModuleFileLayout {
+    @Deprecated(DOKKA_V1_DEPRECATION_MESSAGE, level = DeprecationLevel.ERROR)
+    object CompactInParent : @Suppress("DEPRECATION_ERROR") DokkaMultiModuleFileLayout {
         override fun targetChildOutputDirectory(
-            parent: @Suppress("DEPRECATION") DokkaMultiModuleTask,
-            child: @Suppress("DEPRECATION") AbstractDokkaTask
+            parent: @Suppress("DEPRECATION_ERROR") DokkaMultiModuleTask,
+            child: @Suppress("DEPRECATION_ERROR") AbstractDokkaTask
         ): Provider<Directory> {
             val relativeProjectPath = parent.project.relativeProjectPath(child.project.path)
             val relativeFilePath = relativeProjectPath.replace(":", File.separator)
@@ -60,12 +60,12 @@ fun interface DokkaMultiModuleFileLayout {
     }
 }
 
-internal fun @Suppress("DEPRECATION") DokkaMultiModuleTask.targetChildOutputDirectory(
-    child: @Suppress("DEPRECATION") AbstractDokkaTask
+internal fun @Suppress("DEPRECATION_ERROR") DokkaMultiModuleTask.targetChildOutputDirectory(
+    child: @Suppress("DEPRECATION_ERROR") AbstractDokkaTask
 ): Provider<Directory> = fileLayout.get().targetChildOutputDirectory(this, child)
 
 
-internal fun @Suppress("DEPRECATION") DokkaMultiModuleTask.copyChildOutputDirectory(child: @Suppress("DEPRECATION") AbstractDokkaTask) {
+internal fun @Suppress("DEPRECATION_ERROR") DokkaMultiModuleTask.copyChildOutputDirectory(child: @Suppress("DEPRECATION_ERROR") AbstractDokkaTask) {
     val targetChildOutputDirectory = project.file(fileLayout.get().targetChildOutputDirectory(this, child))
     val sourceChildOutputDirectory = child.outputDirectory.asFile.get()
 

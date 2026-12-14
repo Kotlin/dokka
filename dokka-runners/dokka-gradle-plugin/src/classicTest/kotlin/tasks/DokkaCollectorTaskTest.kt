@@ -11,9 +11,6 @@ import org.gradle.kotlin.dsl.withType
 import org.gradle.testfixtures.ProjectBuilder
 import org.jetbrains.dokka.DokkaConfigurationImpl
 import org.jetbrains.dokka.DokkaException
-import org.jetbrains.dokka.gradle.AbstractDokkaTask
-import org.jetbrains.dokka.gradle.DokkaCollectorTask
-import org.jetbrains.dokka.gradle.DokkaTask
 import org.jetbrains.dokka.gradle.utils.*
 import org.jetbrains.dokka.testApi.assertDokkaConfigurationEquals
 import java.io.File
@@ -34,17 +31,17 @@ class DokkaCollectorTaskTest {
 
         rootProject.allprojects_ {
             plugins.apply("org.jetbrains.dokka")
-            tasks.withType<AbstractDokkaTask>().configureEach_ {
+            tasks.withType<@Suppress("DEPRECATION_ERROR") org.jetbrains.dokka.gradle.AbstractDokkaTask>().configureEach_ {
                 plugins.withDependencies_ { clear() }
             }
-            tasks.withType<DokkaTask>().configureEach_ {
+            tasks.withType<@Suppress("DEPRECATION_ERROR") org.jetbrains.dokka.gradle.DokkaTask>().configureEach_ {
                 dokkaSourceSets.configureEach_ {
                     classpath.setFrom(emptyList<Any>())
                 }
             }
         }
 
-        val collectorTasks = rootProject.tasks.withType<DokkaCollectorTask>()
+        val collectorTasks = rootProject.tasks.withType<@Suppress("DEPRECATION_ERROR") org.jetbrains.dokka.gradle.DokkaCollectorTask>()
         collectorTasks.configureEach_ {
             moduleName.set("custom Module Name")
             outputDirectory.set(File("customOutputDirectory"))
@@ -87,17 +84,17 @@ class DokkaCollectorTaskTest {
 
         rootProject.allprojects_ {
             plugins.apply("org.jetbrains.dokka")
-            tasks.withType<AbstractDokkaTask>().configureEach_ {
+            tasks.withType<@Suppress("DEPRECATION_ERROR") org.jetbrains.dokka.gradle.AbstractDokkaTask>().configureEach_ {
                 plugins.withDependencies_ { clear() }
             }
-            tasks.withType<DokkaTask>().configureEach_ {
+            tasks.withType<@Suppress("DEPRECATION_ERROR") org.jetbrains.dokka.gradle.DokkaTask>().configureEach_ {
                 dokkaSourceSets.configureEach_ {
                     classpath.setFrom(emptyList<Any>())
                 }
             }
         }
 
-        val collectorTasks = rootProject.tasks.withType<DokkaCollectorTask>()
+        val collectorTasks = rootProject.tasks.withType<@Suppress("DEPRECATION_ERROR") org.jetbrains.dokka.gradle.DokkaCollectorTask>()
         collectorTasks.configureEach_ {
             cacheRoot.set(null as File?)
         }
@@ -114,7 +111,7 @@ class DokkaCollectorTaskTest {
     fun `with no child tasks throws DokkaException`() {
         val project = ProjectBuilder.builder().build()
             .enableV1Plugin()
-        val collectorTask = project.tasks.create<DokkaCollectorTask>("collector")
+        val collectorTask = project.tasks.create<@Suppress("DEPRECATION_ERROR") org.jetbrains.dokka.gradle.DokkaCollectorTask>("collector")
         project.configurations.all_ { withDependencies_ { clear() } }
         assertFailsWith<DokkaException> { collectorTask.generateDocumentation() }
     }

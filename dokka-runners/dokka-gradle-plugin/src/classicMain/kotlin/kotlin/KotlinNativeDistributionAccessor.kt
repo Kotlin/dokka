@@ -23,7 +23,7 @@ import java.io.File
  *
  * It should not be used with Kotlin versions later than 1.9
  */
-@Deprecated(DOKKA_V1_DEPRECATION_MESSAGE)
+@Deprecated(DOKKA_V1_DEPRECATION_MESSAGE, level = DeprecationLevel.ERROR)
 internal class KotlinNativeDistributionAccessor(
   project: Project
 ) {

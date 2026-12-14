@@ -8,7 +8,7 @@ import org.jetbrains.dokka.*
 import org.jetbrains.dokka.DokkaConfiguration.ExternalDocumentationLink
 import java.io.File
 
-internal fun @Suppress("DEPRECATION") GradleDokkaSourceSetBuilder.toDokkaSourceSetImpl(): DokkaSourceSetImpl =
+internal fun @Suppress("DEPRECATION_ERROR") GradleDokkaSourceSetBuilder.toDokkaSourceSetImpl(): DokkaSourceSetImpl =
     DokkaSourceSetImpl(
         classpath = classpath.toList(),
         displayName = displayNameOrDefault(),
@@ -34,7 +34,7 @@ internal fun @Suppress("DEPRECATION") GradleDokkaSourceSetBuilder.toDokkaSourceS
         analysisPlatform = platform.get()
     )
 
-private fun @Suppress("DEPRECATION") GradleDokkaSourceSetBuilder.displayNameOrDefault(): String {
+private fun @Suppress("DEPRECATION_ERROR") GradleDokkaSourceSetBuilder.displayNameOrDefault(): String {
     displayName.orNull?.let { return it }
     if (name.endsWith("Main") && name != "Main") {
         return name.removeSuffix("Main")
@@ -43,7 +43,7 @@ private fun @Suppress("DEPRECATION") GradleDokkaSourceSetBuilder.displayNameOrDe
     return name
 }
 
-private fun @Suppress("DEPRECATION") GradleDokkaSourceSetBuilder.externalDocumentationLinksWithDefaults(): Set<ExternalDocumentationLinkImpl> {
+private fun @Suppress("DEPRECATION_ERROR") GradleDokkaSourceSetBuilder.externalDocumentationLinksWithDefaults(): Set<ExternalDocumentationLinkImpl> {
     return externalDocumentationLinks.get().build()
         .run {
             if (noJdkLink.get()) this
@@ -62,7 +62,7 @@ private fun @Suppress("DEPRECATION") GradleDokkaSourceSetBuilder.externalDocumen
         .toSet()
 }
 
-private fun @Suppress("DEPRECATION") GradleDokkaSourceSetBuilder.suppressedFilesWithDefaults(): Set<File> {
+private fun @Suppress("DEPRECATION_ERROR") GradleDokkaSourceSetBuilder.suppressedFilesWithDefaults(): Set<File> {
     val suppressedGeneratedFiles = if (suppressGeneratedFiles.get()) {
         val generatedRoot = project.layout.buildDirectory.dir("generated").get().asFile
         sourceRoots

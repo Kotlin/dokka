@@ -25,22 +25,22 @@ class DokkaClassicPluginApplyTest {
         project.plugins.apply("org.jetbrains.dokka")
 
         assertTrue(
-            project.tasks.findByName("dokkaHtml") is DokkaTask,
+            project.tasks.findByName("dokkaHtml") is @Suppress("DEPRECATION_ERROR") DokkaTask,
             "Expected DokkaTask: dokkaHtml"
         )
 
         assertTrue(
-            project.tasks.findByName("dokkaGfm") is DokkaTask,
+            project.tasks.findByName("dokkaGfm") is @Suppress("DEPRECATION_ERROR") DokkaTask,
             "Expected DokkaTask: dokkaGfm"
         )
 
         assertTrue(
-            project.tasks.findByName("dokkaJekyll") is DokkaTask,
+            project.tasks.findByName("dokkaJekyll") is @Suppress("DEPRECATION_ERROR") DokkaTask,
             "Expected DokkaTask: dokkaJekyll"
         )
 
         assertTrue(
-            project.tasks.findByName("dokkaJavadoc") is DokkaTask,
+            project.tasks.findByName("dokkaJavadoc") is @Suppress("DEPRECATION_ERROR") DokkaTask,
             "Expected DokkaTask: dokkaJavadoc"
         )
     }
@@ -53,7 +53,7 @@ class DokkaClassicPluginApplyTest {
 
         val dokkaPluginsConfiguration = project.maybeCreateDokkaDefaultPluginConfiguration()
 
-        project.tasks.withType<DokkaTask>().forEach { dokkaTask ->
+        project.tasks.withType<@Suppress("DEPRECATION_ERROR") DokkaTask>().forEach { dokkaTask ->
             assertSame(
                 dokkaTask.plugins.extendsFrom.single(), dokkaPluginsConfiguration,
                 "Expected dokka plugins configuration to extend default ${dokkaPluginsConfiguration.name} configuration"
@@ -122,7 +122,7 @@ class DokkaClassicPluginApplyTest {
         root.plugins.apply("org.jetbrains.dokka")
         child.plugins.apply("org.jetbrains.dokka")
 
-        val parentTasks = root.tasks.withType<AbstractDokkaParentTask>()
+        val parentTasks = root.tasks.withType<@Suppress("DEPRECATION_ERROR") AbstractDokkaParentTask>()
         assertTrue(parentTasks.isNotEmpty(), "Expected at least one parent task being created")
 
         parentTasks.toList().forEach { parentTask ->
@@ -136,7 +136,7 @@ class DokkaClassicPluginApplyTest {
 }
 
 private fun assertDokkaTasksHaveDocumentationGroup(taskContainer: TaskContainer) {
-    taskContainer.withType<AbstractDokkaTask>().forEach { dokkaTask ->
+    taskContainer.withType<@Suppress("DEPRECATION_ERROR") AbstractDokkaTask>().forEach { dokkaTask ->
         assertEquals(
             JavaBasePlugin.DOCUMENTATION_GROUP,
             dokkaTask.group,
@@ -158,7 +158,7 @@ private fun assertOldDokkaTasksHaveDeprecatedGroup(taskContainer: TaskContainer)
 }
 
 private fun assertDokkaTasksHaveDescription(taskContainer: TaskContainer) {
-    taskContainer.withType<AbstractDokkaTask>().forEach { dokkaTask ->
+    taskContainer.withType<@Suppress("DEPRECATION_ERROR") AbstractDokkaTask>().forEach { dokkaTask ->
         assertTrue(
             @Suppress("UselessCallOnNotNull") // Task.description is nullable, but not inherited as Kotlin sees it.
             dokkaTask.description.orEmpty().isNotEmpty(),
