@@ -113,13 +113,96 @@ class KotlinDslAccessorsTest : FunSpec({
                 }
         }
     }
+
+    /**
+     * When Gradle generates accessors for a precompiled script plugin, it uses a temporary project
+     * that can't access the main build's Gradle properties.
+     * DGP discovers the plugin mode flag manually (see `PluginFeaturesService.configureParamsDuringAccessorsGeneration`),
+     * and falls back to the default plugin mode if it can't find the flag.
+     */
+    context("when buildSrc convention plugin uses DGP accessors") {
+
+        fun GradleProjectTest.compileBuildSrc() =
+            runner
+                .forwardOutput()
+                .addArguments(
+                    ":compileKotlin",
+                    "--project-dir", "buildSrc",
+                    "--rerun-tasks",
+                )
+
+        context("and the plugin mode flag is not set") {
+
+            test("V2 accessors should be generated") {
+                val project = initProjectWithBuildSrcConvention(
+                    projectName = "accessors-default-mode-v2",
+                    conventionPluginBody = """
+                        |dokka {
+                        |  moduleName.set("custom-module-name")
+                        |}
+                        |
+                        |tasks.dokkaGenerate {
+                        |  description = "custom description"
+                        |}
+                        """.trimMargin(),
+                )
+
+                project.compileBuildSrc().build {
+                    shouldHaveTaskWithOutcome(":compileKotlin", SUCCESS)
+                }
+            }
+
+            test("V1 migration helper accessors should not be generated") {
+                val project = initProjectWithBuildSrcConvention(
+                    projectName = "accessors-default-mode-no-v1-helpers",
+                    conventionPluginBody = """
+                        |tasks.dokkaHtml {
+                        |  description = "custom description"
+                        |}
+                        """.trimMargin(),
+                )
+
+                project.compileBuildSrc().buildAndFail {
+                    output.shouldContainAnyOf(
+                        "Unresolved reference: dokkaHtml", // K1
+                        "Unresolved reference 'dokkaHtml'.", // K2
+                    )
+                }
+            }
+        }
+
+        context("and V2EnabledWithHelpers is set in the root gradle.properties") {
+            test("V1 migration helper accessors should be generated") {
+                val project = initProjectWithBuildSrcConvention(
+                    projectName = "accessors-v2-with-helpers",
+                    conventionPluginBody = """
+                        |tasks.dokkaHtml {
+                        |  description = "custom description"
+                        |}
+                        """.trimMargin(),
+                ) {
+                    gradleProperties {
+                        dokka {
+                            pluginMode = "V2EnabledWithHelpers"
+                        }
+                    }
+                }
+
+                project.compileBuildSrc().build {
+                    shouldHaveTaskWithOutcome(":compileKotlin", SUCCESS)
+                }
+            }
+        }
+    }
 })
 
 
 private fun initProjectWithBuildSrcConvention(
+    projectName: String = "kotlin-dsl-accessors-test",
+    conventionPluginBody: String = "",
     config: GradleProjectTest.() -> Unit = {},
 ): GradleProjectTest {
-    return gradleKtsProjectTest("kotlin-dsl-accessors-test") {
+    return gradleKtsProjectTest(projectName) {
 
         buildGradleKts = """
             |plugins {
@@ -160,6 +243,8 @@ private fun initProjectWithBuildSrcConvention(
                 |plugins {
                 |  id("org.jetbrains.dokka")
                 |}
+                |
+                |$conventionPluginBody
                 |
                 """.trimMargin()
             )
@@ -220,7 +305,6 @@ private fun GradleProjectTest.generateDokkaAccessors(
     gradleProperties {
         dokka {
             pluginMode = if (enableV2MigrationHelpers) "V2EnabledWithHelpers" else "V2Enabled"
-            pluginModeNoWarn = true
         }
     }
 

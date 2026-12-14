@@ -76,7 +76,7 @@ tasks from DGP v1 that are no longer available in DGP v2.
 >
 {style="note"}
 
-After completing the migration, [disable the migration helpers](#set-the-opt-in-flag).
+After completing the migration, [remove the migration helpers flag](#remove-the-migration-helpers-flag).
 
 ### Sync your project with Gradle
 
@@ -770,13 +770,15 @@ This task is simply an alias of `dokkaGeneratePublicationHtml`. Both tasks perfo
 
 After you've migrated your project, perform these steps to wrap up and improve performance.
 
-### Set the opt-in flag
+### Remove the migration helpers flag
 
-After successful migration, set the following opt-in flag without helpers in the project's `gradle.properties` file:
+After successful migration, remove the following flag from the project's `gradle.properties` file:
 
 ```text
-org.jetbrains.dokka.experimental.gradle.pluginMode=V2Enabled
+org.jetbrains.dokka.experimental.gradle.pluginMode=V2EnabledWithHelpers
 ```
+
+DGP v2 is enabled by default, so no flag is required.
 
 If you removed references to Gradle tasks from DGP v1 that are no longer available in DGP v2, 
 you shouldn't see compilation errors related to it.
