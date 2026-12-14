@@ -9,6 +9,7 @@ import org.gradle.api.file.FileCollection
 import org.gradle.api.logging.Logger
 import org.gradle.api.logging.Logging
 import org.gradle.api.model.ObjectFactory
+import org.gradle.api.plugins.ExtensionAware
 import org.gradle.api.provider.ListProperty
 import org.gradle.api.provider.Provider
 import org.gradle.api.provider.ProviderFactory
@@ -28,6 +29,7 @@ import org.jetbrains.kotlin.commonizer.KonanDistribution
 import org.jetbrains.kotlin.commonizer.platformLibsDir
 import org.jetbrains.kotlin.commonizer.stdlib
 import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
+import org.jetbrains.kotlin.gradle.dsl.KotlinAndroidProjectExtension
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.jetbrains.kotlin.gradle.dsl.KotlinProjectExtension
 import org.jetbrains.kotlin.gradle.dsl.KotlinSingleTargetExtension
@@ -90,7 +92,7 @@ abstract class KotlinAdapter @Inject constructor(
         )
         val sourceSetDetails: NamedDomainObjectContainer<KotlinSourceSetDetails> =
             sourceSetDetailsBuilder.createSourceSetDetails(
-                kotlinSourceSets = kotlinExtension.sourceSets,
+                kotlinSourceSets = kotlinExtension.findKotlinSourceSets(),
                 allKotlinCompilationDetails = allKotlinCompilationDetails,
             )
 
@@ -100,6 +102,19 @@ abstract class KotlinAdapter @Inject constructor(
             dokkaExtension = dokkaExtension,
             sourceSetDetails = sourceSetDetails,
         )
+    }
+
+    // KGP 2.5.0 reports reading the Android extension's sourceSets getter as an error (KT-74451).
+    // The extension of the same name is the same container.
+    private fun KotlinProjectExtension.findKotlinSourceSets(): NamedDomainObjectContainer<KotlinSourceSet> {
+        if (this is KotlinAndroidProjectExtension) {
+            val container = (this as ExtensionAware).extensions.findByName("sourceSets")
+            if (container is NamedDomainObjectContainer<*>) {
+                @Suppress("UNCHECKED_CAST")
+                return container as NamedDomainObjectContainer<KotlinSourceSet>
+            }
+        }
+        return sourceSets
     }
 
     /** Register a [DokkaSourceSetSpec] for each element in [sourceSetDetails]. */
