@@ -4,6 +4,8 @@
 
 package model.annotations
 
+import org.jetbrains.dokka.DokkaConfiguration.SerializationFormat
+import org.jetbrains.dokka.PluginConfigurationImpl
 import org.jetbrains.dokka.base.signatures.KotlinSignatureUtils.annotations
 import org.jetbrains.dokka.links.DRI
 import org.jetbrains.dokka.model.*
@@ -14,6 +16,48 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class KotlinAnnotationsForParametersTest : AbstractModelTest("/src/main/kotlin/annotations/Test.kt", "annotations") {
+    @Test
+    fun `resolves context-sensitive enum annotation arguments`() {
+        checkContextSensitiveEnum(enabled = true)
+    }
+
+    @Test
+    fun `requires opt-in for context-sensitive enum annotation arguments`() {
+        checkContextSensitiveEnum(enabled = false)
+    }
+
+    private fun checkContextSensitiveEnum(enabled: Boolean) {
+        val config = dokkaConfiguration {
+            sourceSet {
+                sourceRoots = listOf("src/")
+                classpath += jvmStdlibPath!!
+                languageVersion = "2.2"
+            }
+            if (enabled) pluginsConfigurations += PluginConfigurationImpl(
+                fqPluginName = "org.jetbrains.dokka.analysis.kotlin.symbols.plugin.SymbolsAnalysisPlugin",
+                serializationFormat = SerializationFormat.JSON,
+                values = """{"contextSensitiveResolutionSourceSets":["root/main"]}""",
+            )
+        }
+        inlineModelTest(
+            """
+            |enum class Mode { NONE }
+            |annotation class Marker(val value: Mode)
+            |@get:Marker(NONE)
+            |val shortForm: Int get() = 0
+            |@get:Marker(Mode.NONE)
+            |val qualifiedForm: Int get() = 0
+            """.trimIndent(),
+            configuration = config,
+        ) {
+            fun value(name: String) = (this / "annotations" / name).cast<DProperty>().getter!!
+                .extra[Annotations]!!.directAnnotations.values.single().single().params["value"]
+            assertTrue(value("qualifiedForm") is EnumValue)
+            if (enabled) assertEquals(value("qualifiedForm"), value("shortForm"))
+            else assertTrue(value("shortForm") !is EnumValue)
+        }
+    }
+
     @Test
     fun `generic receiver with annotations`() {
         inlineModelTest(
