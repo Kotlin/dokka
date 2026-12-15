@@ -4,8 +4,10 @@
 
 package org.jetbrains.dokka.analysis.java.parsers.doctag
 
+import com.intellij.codeInsight.javadoc.JavaDocUtil
 import com.intellij.lexer.JavaDocTokenTypes
 import com.intellij.psi.*
+import com.intellij.psi.impl.source.javadoc.PsiDocFormatString
 import com.intellij.psi.impl.source.javadoc.PsiDocParamRef
 import com.intellij.psi.impl.source.tree.LeafPsiElement
 import com.intellij.psi.javadoc.PsiDocTagValue
@@ -14,6 +16,8 @@ import com.intellij.psi.javadoc.PsiInlineDocTag
 import com.intellij.psi.javadoc.PsiMarkdownCodeBlock
 import com.intellij.psi.javadoc.PsiMarkdownReferenceLink
 import com.intellij.psi.javadoc.PsiSnippetDocTag
+import java.util.IllegalFormatException
+import java.util.Locale
 import org.jetbrains.dokka.DokkaConfiguration.DokkaSourceSet
 import org.jetbrains.dokka.analysis.java.doccomment.DocumentationContent
 import org.jetbrains.dokka.analysis.java.JavadocTag
@@ -148,7 +152,7 @@ internal class PsiElementToHtmlConverter(
                     html
                 }
                 "snippet" -> if (this is PsiSnippetDocTag) snippetToHtmlConverter.convertSnippet(this) else this.text
-
+                "value" -> toValueHtml()
                 else -> this.text
             }
 
@@ -196,6 +200,63 @@ internal class PsiElementToHtmlConverter(
         private fun String.wrapInCodeTag(isDataInline: Boolean = false) =
             if (isMarkdownDocComment) "`$this`" // use ` for Markdown comments, further will be converted to <code> by MarkdownToHtmlConverter
             else "<code${if (isDataInline) " data-inline" else ""}>$this</code>"
+
+        /**
+         * Converts value tags of the form `{@value}`, `{@value field-reference}`, or `{@value format field-reference}`.
+         *
+         * See [the javadoc spec](https://docs.oracle.com/en/java/javase/24/docs/specs/javadoc/doc-comment-spec.html#value)
+         * for details.
+         */
+        private fun PsiInlineDocTag.toValueHtml(): String {
+            val owner = containingComment.owner
+            val format = getChildOfType<PsiDocFormatString>()?.text
+            val referenceElement = referenceElement()
+            val field = when {
+                // Resolve the parsed field reference
+                referenceElement != null -> referenceElement.reference?.resolveToDocumentedElement() as? PsiField
+                // There was no field reference, if there is no other text, reference the owner field
+                dataElements.none { it.text.isNotBlank() } -> owner as? PsiField
+                // There was other unrecognized text used in the tag
+                else -> null
+            }
+
+            // `computeConstantValue` enforces that the field is final, check that it is also static
+            val constantValue = field
+                ?.takeIf { it.hasModifierProperty(PsiModifier.STATIC) }
+                ?.computeConstantValue()
+
+            if (field == null || constantValue == null) {
+                logger.warn("Couldn't resolve JavaDoc @value tag '$text' in ${getLocation(this)}")
+                // Fall back to the literal text of the tag
+                return text
+            }
+
+            val formattedValue =
+                if (format != null) {
+                    try {
+                        String.format(Locale.ROOT, format, constantValue)
+                    } catch (e: IllegalFormatException) {
+                        logger.warn("Invalid format string '$format' in JavaDoc @value tag '$text' in ${getLocation(this)}")
+                        return text
+                    }
+                } else {
+                    // Use basic formatting for string/char types
+                    when (constantValue) {
+                        is String -> "\"$constantValue\""
+                        is Char -> "'$constantValue'"
+                        else -> constantValue.toString()
+                    }
+                }
+            val escapedValue = "<literal>${formattedValue.htmlEscape()}</literal>"
+
+            return if (field == owner) {
+                escapedValue
+            } else {
+                // When referencing a different field, link to it
+                val driId = docTagParserContext.store(DRI.from(field))
+                """<a data-dri="${driId.htmlEscape()}">$escapedValue</a>"""
+            }
+        }
     }
 }
 
