@@ -2059,7 +2059,9 @@ class LinkTest : BaseAbstractTest() {
             documentablesMergingStage = { module ->
                 val annotation = module.packages.flatMap { it.classlikes }.first() as DAnnotation
                 val docs = annotation.documentation.values.first()
-                val link = docs.dfs { it is DocumentationLink } as DocumentationLink
+                val descriptionLink = docs.children.filterIsInstance<Description>().single()
+                    .dfs { it is DocumentationLink } as DocumentationLink
+                val paramTag = docs.children.filterIsInstance<Param>().single()
 
                 assertEquals(
                     DRI(
@@ -2071,8 +2073,82 @@ class LinkTest : BaseAbstractTest() {
                             isProperty = true
                         )
                     ),
-                    link.dri
+                    descriptionLink.dri
                 )
+                assertEquals(
+                    DRI(
+                        packageName = "example",
+                        classNames = "AnnotationConstructorParameterLink",
+                        callable = Callable(
+                            "AnnotationConstructorParameterLink",
+                            params = listOf(TypeConstructor("kotlin.String", emptyList()))
+                        ),
+                        target = PointingToCallableParameters(0)
+                    ),
+                    paramTag.address
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `link to class constructor property with param, property, and constructor tags`() {
+        testInline(
+            """
+            |/src/main/kotlin/Test.kt
+            |package example
+            |
+            |/**
+            | * Class doc referencing [typeName].
+            | * @param typeName param doc.
+            | * @property typeName property doc referencing [typeName].
+            | * @constructor constructor doc referencing [typeName].
+            | */
+            |class ScopeSpecificTagsLink(
+            |    val typeName: String,
+            |)
+            |
+        """.trimMargin(),
+            configuration
+        ) {
+            documentablesMergingStage = { module ->
+                val clazz = module.packages.flatMap { it.classlikes }.first() as DClass
+                val expectedPropertyDri = DRI(
+                    packageName = "example",
+                    classNames = "ScopeSpecificTagsLink",
+                    callable = Callable(
+                        "typeName",
+                        params = emptyList(),
+                        isProperty = true
+                    )
+                )
+                val expectedParamDri = DRI(
+                    packageName = "example",
+                    classNames = "ScopeSpecificTagsLink",
+                    callable = Callable(
+                        "ScopeSpecificTagsLink",
+                        params = listOf(TypeConstructor("kotlin.String", emptyList()))
+                    ),
+                    target = PointingToCallableParameters(0)
+                )
+
+                val classDocs = clazz.documentation.values.first()
+                val classLink = classDocs.children.filterIsInstance<Description>().single()
+                    .dfs { it is DocumentationLink } as DocumentationLink
+                assertEquals(expectedPropertyDri, classLink.dri)
+
+                val paramTag = classDocs.children.filterIsInstance<Param>().single()
+                assertEquals(expectedParamDri, paramTag.address)
+
+                val propertyLink = clazz.properties.single().documentation.values.first()
+                    .children.filterIsInstance<Property>().single()
+                    .dfs { it is DocumentationLink } as DocumentationLink
+                assertEquals(expectedPropertyDri, propertyLink.dri)
+
+                val constructorLink = clazz.constructors.single().documentation.values.first()
+                    .children.filterIsInstance<Description>().single()
+                    .dfs { it is DocumentationLink } as DocumentationLink
+                assertEquals(expectedPropertyDri, constructorLink.dri)
             }
         }
     }
