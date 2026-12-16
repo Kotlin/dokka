@@ -565,6 +565,255 @@ class JavadocParserTest : BaseAbstractTest() {
         }
     }
 
+    @Test
+    fun `value tag self reference on constant field`() {
+        val source = """
+            |/src/main/java/example/Source.java
+            |package example;
+            |public class Source {
+            |    /**
+            |     * Value is {@value}
+            |     */
+            |    public static final String STRING_VAL = "string";
+            |}
+            """.trimIndent()
+        testInline(source, configuration) {
+            documentablesCreationStage = { modules ->
+                val sourceClass = modules.filterNot { it.packages.isEmpty() }.single()
+                    .packages.first().classlikes.single { it.name == "Source" }
+                val fieldRoot = sourceClass.properties.single().documentation.values.first().children
+                    .first().root
+                assertEquals(
+                    listOf(
+                        Text("Value is "),
+                        Text("\"string\""),
+                    ),
+                    fieldRoot.children.first().children
+                )
+                assertEquals(0, logger.warningsCount)
+            }
+        }
+    }
+
+    @Test
+    fun `value tag referencing constant fields from the same class`() {
+        val source = """
+            |/src/main/java/example/Settings.java
+            |package example;
+            |/**
+            | * Uses {@value #STRING_VAL}, {@value #INT_VAL}, {@value #BOOL_VAL}, {@value #CHAR_VAL}
+            | */
+            |public interface Settings {
+            |    String STRING_VAL = "string";
+            |    int INT_VAL = 40 + 2;
+            |    boolean BOOL_VAL = true;
+            |    char CHAR_VAL = ':';
+            |}
+            """.trimIndent()
+
+        testInline(source, configuration) {
+            documentablesCreationStage = { modules ->
+                val settings = modules.filterNot { it.packages.isEmpty() }.single()
+                    .packages.first().classlikes.single { it.name == "Settings" }
+
+                // Constructs the expected DRI for each field
+                fun fieldDri(className: String, name: String) = DRI(
+                    packageName = "example",
+                    classNames = className,
+                    callable = Callable(
+                        name = name,
+                        params = emptyList(),
+                        isProperty = true,
+                        isCompanion = true
+                    )
+                )
+
+               val classRoot = settings.documentation.values.first().children.first().root
+                assertEquals(
+                    listOf(
+                        Text("Uses "),
+                        DocumentationLink(
+                            dri = fieldDri("Settings", "STRING_VAL"),
+                            children = listOf(Text("\"string\""))
+                        ),
+                        Text(", "),
+                        DocumentationLink(
+                            dri = fieldDri("Settings", "INT_VAL"),
+                            children = listOf(Text("42"))
+                        ),
+                        Text(", "),
+                        DocumentationLink(
+                            dri = fieldDri("Settings", "BOOL_VAL"),
+                            children = listOf(Text("true"))
+                        ),
+                        Text(", "),
+                          DocumentationLink(
+                            dri = fieldDri("Settings", "CHAR_VAL"),
+                            children = listOf(Text("':'"))
+                        ),
+                    ),
+                    classRoot.children.first().children
+                )
+                assertEquals(0, logger.warningsCount)
+            }
+        }
+    }
+
+    @Test
+    fun `value tag referencing constant field from other class`() {
+        val source = """
+        |/src/main/java/example/Settings.java
+        |package example;
+        |/**
+        | * Uses {@value Other#EXTERNAL}
+        | */
+        |public interface Source {}
+        |
+        |/src/main/java/example/Other.java
+        |package example;
+        |public class Other {
+        |    public static final String EXTERNAL = "ext";
+        |}
+        """.trimIndent()
+
+        testInline(source, configuration) {
+            documentablesCreationStage = { modules ->
+                val sourceClass = modules.filterNot { it.packages.isEmpty() }.single()
+                    .packages.first().classlikes.single { it.name == "Source" }
+
+                val classRoot = sourceClass.documentation.values.first().children.first().root
+                assertEquals(
+                    listOf(
+                        Text("Uses "),
+                        DocumentationLink(
+                            dri = DRI(
+                                packageName = "example",
+                                classNames = "Other",
+                                callable = Callable(
+                                    name = "EXTERNAL",
+                                    params = emptyList(),
+                                    isProperty = true,
+                                    isCompanion = true
+                                )
+                            ),
+                            children = listOf(Text("\"ext\""))
+                        ),
+                    ),
+                    classRoot.children.first().children
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `value tag warns and falls back when invalid or unresolved`() {
+        val source = """
+            |/src/main/java/example/Source.java
+            |package example;
+            |
+            |/**
+            | * Class self: {@value}, missing: {@value #MISSING},
+            | * non-static: {@value #INSTANCE_FINAL}, non-constant: {@value #NON_CONST}.
+            | */
+            |public class Source {
+            |    public Source() {}
+            |    public final String INSTANCE_FINAL = "nope";
+            |    public static final Object NON_CONST = new Object();
+            |}
+            """.trimIndent()
+
+        testInline(source, configuration) {
+            documentablesCreationStage = { modules ->
+                val root = modules.docs().children.first().root
+                assertEquals(
+                    listOf(
+                        Text("Class self: {@value}, missing: {@value #MISSING}, non-static: {@value #INSTANCE_FINAL}, non-constant: {@value #NON_CONST}.")
+                    ),
+                    root.children.first().children
+                )
+                assertEquals(4, logger.warningsCount)
+            }
+        }
+    }
+
+    @Test
+    fun `value tag with format string`() {
+        val source = """
+            |/src/main/java/example/Formatted.java
+            |package example;
+            |
+            |/**
+            | * Formatted hex value {@value %x #HEX}
+            | */
+            |public class Formatted {
+            |    public static final int HEX = 255;
+            |}
+            """.trimIndent()
+
+        testInline(source, configuration) {
+            documentablesCreationStage = { modules ->
+                val formatted = modules.filterNot { it.packages.isEmpty() }.single()
+                    .packages.first().classlikes.single { it.name == "Formatted" }
+
+                val classRoot = formatted.documentation.values.first().children.first().root
+                assertEquals(
+                    listOf(
+                        Text("Formatted hex value "),
+                        DocumentationLink(
+                            DRI(
+                                packageName = "example",
+                                classNames = "Formatted",
+                                callable = Callable(
+                                    name = "HEX",
+                                    params = emptyList(),
+                                    isProperty = true,
+                                    isCompanion = true
+                                )
+                            ),
+                            listOf(Text("ff"))
+                        ),
+                    ),
+                    classRoot.children.first().children
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `value tag with invalid format strings warns and falls back`() {
+        val source = """
+            |/src/main/java/example/InvalidFormat.java
+            |package example;
+            |
+            |/**
+            | * Bad conversion: {@value %q #MASK}, type mismatch: {@value %x #NAME},
+            | * missing ref: {@value %x #MISSING}, non-const: {@value %x #NON_CONST}.
+            | */
+            |public class InvalidFormat {
+            |    public InvalidFormat() {}
+            |    public static final int MASK = 255;
+            |    public static final String NAME = "hello";
+            |    public static final Object NON_CONST = new Object();
+            |}
+            """.trimIndent()
+
+        testInline(source, configuration) {
+            documentablesCreationStage = { modules ->
+                val root = modules.docs().children.first().root
+                assertEquals(
+                    listOf(
+                        Text(
+                            "Bad conversion: {@value %q #MASK}, type mismatch: {@value %x #NAME}, " +
+                                "missing ref: {@value %x #MISSING}, non-const: {@value %x #NON_CONST}."
+                        )
+                    ),
+                    root.children.first().children
+                )
+                assertEquals(4, logger.warningsCount)
+            }
+        }
+    }
+
     private fun testHtmlTag(
         tagName: String,
         expectedDocTag: (List<DocTag>) -> DocTag
