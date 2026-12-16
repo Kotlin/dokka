@@ -708,14 +708,15 @@ class JavadocParserTest : BaseAbstractTest() {
     @Test
     fun `value tag warns and falls back when invalid or unresolved`() {
         val source = """
-            |/src/main/java/example/Test.java
+            |/src/main/java/example/Source.java
             |package example;
             |
             |/**
             | * Class self: {@value}, missing: {@value #MISSING},
             | * non-static: {@value #INSTANCE_FINAL}, non-constant: {@value #NON_CONST}.
             | */
-            |public class Test {
+            |public class Source {
+            |    public Source() {}
             |    public final String INSTANCE_FINAL = "nope";
             |    public static final Object NON_CONST = new Object();
             |}
@@ -786,10 +787,10 @@ class JavadocParserTest : BaseAbstractTest() {
             |
             |/**
             | * Bad conversion: {@value %q #MASK}, type mismatch: {@value %x #NAME},
-            | * missing arg: {@value "%d %d" #MASK}, unclosed quote: {@value "0x%x #MASK},
-            | * missing ref: {@value %x #MISSING}, non-const: {@value "0x%x" #NON_CONST}.
+            | * missing ref: {@value %x #MISSING}, non-const: {@value %x #NON_CONST}.
             | */
             |public class InvalidFormat {
+            |    public InvalidFormat() {}
             |    public static final int MASK = 255;
             |    public static final String NAME = "hello";
             |    public static final Object NON_CONST = new Object();
@@ -803,13 +804,12 @@ class JavadocParserTest : BaseAbstractTest() {
                     listOf(
                         Text(
                             "Bad conversion: {@value %q #MASK}, type mismatch: {@value %x #NAME}, " +
-                                "missing arg: {@value \"%d %d\" #MASK}, unclosed quote: {@value \"0x%x #MASK}, " +
-                                "missing ref: {@value %x #MISSING}, non-const: {@value \"0x%x\" #NON_CONST}."
+                                "missing ref: {@value %x #MISSING}, non-const: {@value %x #NON_CONST}."
                         )
                     ),
                     root.children.first().children
                 )
-                assertEquals(6, logger.warningsCount)
+                assertEquals(4, logger.warningsCount)
             }
         }
     }

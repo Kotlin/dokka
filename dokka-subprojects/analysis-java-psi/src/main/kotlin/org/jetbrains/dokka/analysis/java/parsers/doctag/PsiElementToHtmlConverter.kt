@@ -4,7 +4,6 @@
 
 package org.jetbrains.dokka.analysis.java.parsers.doctag
 
-import com.intellij.codeInsight.javadoc.JavaDocUtil
 import com.intellij.lexer.JavaDocTokenTypes
 import com.intellij.psi.*
 import com.intellij.psi.impl.source.javadoc.PsiDocFormatString
