@@ -514,8 +514,13 @@ public class KotlinSignatureProvider(
             is Star -> operator("*")
 
             is Nullable -> group(styles = emptySet()) {
-                signatureForProjection(p.inner, showFullyQualifiedName)
-                operator("?")
+                val inner = p.inner
+                if (inner is FunctionalTypeConstructor) {
+                    +funType(mainDRI.single(), mainSourcesetData, inner, isNullable = true)
+                } else {
+                    signatureForProjection(inner, showFullyQualifiedName)
+                    operator("?")
+                }
             }
             is DefinitelyNonNullable -> group(styles = emptySet()) {
                 signatureForProjection(p.inner, showFullyQualifiedName)
@@ -535,7 +540,12 @@ public class KotlinSignatureProvider(
         }
     }
 
-    private fun funType(dri: DRI, sourceSets: Set<DokkaSourceSet>, type: FunctionalTypeConstructor) =
+    private fun funType(
+        dri: DRI,
+        sourceSets: Set<DokkaSourceSet>,
+        type: FunctionalTypeConstructor,
+        isNullable: Boolean = false
+    ) =
         contentBuilder.contentFor(dri, sourceSets, ContentKind.Main) {
 
             if (type.presentableName != null) {
@@ -543,6 +553,8 @@ public class KotlinSignatureProvider(
                 operator(": ")
             }
             annotationsInline(type)
+            // a nullable functional type is `(() -> Unit)?`, not `() -> Unit?`
+            if (isNullable) punctuation("(")
 
             val contextParametersCount = @OptIn(ExperimentalDokkaApi::class) type.contextParametersCount
             if (contextParametersCount > 0) {
@@ -583,6 +595,10 @@ public class KotlinSignatureProvider(
             punctuation(")")
             operator(" -> ")
             signatureForProjection(args.last())
+            if (isNullable) {
+                punctuation(")")
+                operator("?")
+            }
         }
 }
 

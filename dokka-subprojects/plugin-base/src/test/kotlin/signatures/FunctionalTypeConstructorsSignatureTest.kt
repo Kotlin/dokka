@@ -123,6 +123,44 @@ class FunctionalTypeConstructorsSignatureTest : BaseAbstractTest() {
     }
 
     @Test
+    fun `kotlin nullable function`() {
+        val source = source("val nF: ((Int) -> String)? = null")
+        val writerPlugin = TestOutputWriterPlugin()
+
+        testInline(
+            source,
+            configuration,
+            pluginOverrides = listOf(writerPlugin)
+        ) {
+            renderingStage = { _, _ ->
+                writerPlugin.writer.renderedContent("root/example/index.html").firstSignature().match(
+                    "val ", A("nF"), ": ((", A("Int"), ") -> ", A("String"), ")? = null",
+                    ignoreSpanWithTokenStyle = true
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `kotlin nullable function with param name`() {
+        val source = source("val nF: (param: ((Int) -> Unit)?) -> String = { _ -> \"\" }")
+        val writerPlugin = TestOutputWriterPlugin()
+
+        testInline(
+            source,
+            configuration,
+            pluginOverrides = listOf(writerPlugin)
+        ) {
+            renderingStage = { _, _ ->
+                writerPlugin.writer.renderedContent("root/example/index.html").firstSignature().match(
+                    "val ", A("nF"), ": (param: ((", A("Int"), ") -> ", A("Unit"), ")?) -> ", A("String"),
+                    ignoreSpanWithTokenStyle = true
+                )
+            }
+        }
+    }
+
+    @Test
     fun `kotlin syntactic sugar function with explicit the @ParameterName annotation`() {
         val source = source("val nF:  (@ParameterName(name=\"param\") Int) -> String = { _ -> \"\" }\n")
         val writerPlugin = TestOutputWriterPlugin()
