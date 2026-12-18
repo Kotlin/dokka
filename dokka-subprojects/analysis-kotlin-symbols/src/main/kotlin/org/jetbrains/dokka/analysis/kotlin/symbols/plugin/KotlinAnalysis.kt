@@ -67,7 +67,10 @@ internal fun getLanguageVersionSettings(
             AnalysisFlags.eagerResolveOfLightClasses to true,
         ),
         specificFeatures = listOfNotNull(
-            if (isMultiplatformProject) LanguageFeature.MultiPlatformProjects to LanguageFeature.State.ENABLED else null
+            if (isMultiplatformProject) LanguageFeature.MultiPlatformProjects to LanguageFeature.State.ENABLED else null,
+            // collection literals outside annotations need `-Xcollection-literals`,
+            // which Dokka can't see, and analysing them without the feature crashes
+            LanguageFeature.CollectionLiterals to LanguageFeature.State.ENABLED,
         ).toMap()
     )
 }
