@@ -23,6 +23,7 @@ import org.jetbrains.dokka.gradle.engine.parameters.DokkaSourceSetSpec
 import org.jetbrains.dokka.gradle.engine.parameters.KotlinPlatform
 import org.jetbrains.dokka.gradle.internal.InternalDokkaGradlePluginApi
 import org.jetbrains.dokka.gradle.internal.PluginIds
+import org.jetbrains.dokka.gradle.internal.projectDependenciesOf
 import org.jetbrains.dokka.gradle.internal.or
 import org.jetbrains.dokka.gradle.internal.uppercaseFirstChar
 import org.jetbrains.kotlin.gradle.plugin.KotlinCompilation
@@ -53,6 +54,12 @@ abstract class JavaAdapter @Inject constructor(
 
         val isConflictingPluginPresent = isConflictingPluginPresent(project)
         registerDokkaSourceSets(dokkaExtension, sourceSets, isConflictingPluginPresent)
+
+        dokkaExtension.baseDependencyManager.transitiveProjectDependencies?.withDependencies {
+            val main = sourceSets.findByName(MAIN_SOURCE_SET_NAME) ?: return@withDependencies
+            addAll(project.projectDependenciesOf(main.compileClasspathConfigurationName))
+            addAll(project.projectDependenciesOf(main.runtimeClasspathConfigurationName))
+        }
     }
 
     /** Fetch the  toolchain, and use the language version as Dokka's jdkVersion */

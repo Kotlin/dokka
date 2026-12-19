@@ -5,6 +5,8 @@ package org.jetbrains.dokka.gradle.internal
 
 import org.gradle.api.*
 import org.gradle.api.artifacts.Configuration
+import org.gradle.api.artifacts.Dependency
+import org.gradle.api.artifacts.ProjectDependency
 import org.gradle.api.attributes.Attribute
 import org.gradle.api.attributes.AttributeContainer
 import org.gradle.api.model.ObjectFactory
@@ -323,6 +325,38 @@ internal fun <T : BuildService<P>, P : BuildServiceParameters> BuildServiceRegis
  * a build scripts `dependencies {}` block.
  */
 internal const val INTERNAL_CONF_NAME_TAG = "~internal"
+
+
+/**
+ * Dependencies on the other projects that the configuration named [configurationName] depends on,
+ * including those it inherits from the configurations it extends.
+ *
+ * Each dependency is created from the project path alone.
+ * A requested capability, attribute, or target configuration selects a compiled artifact,
+ * and would not match a Dokka Module variant.
+ *
+ * Returns an empty list if the configuration does not exist.
+ */
+internal fun Project.projectDependenciesOf(configurationName: String): List<Dependency> {
+    val thisPath = path
+    return configurations.findByName(configurationName)
+        ?.allDependencies
+        ?.withType<ProjectDependency>()
+        .orEmpty()
+        .map { it.projectPath() }
+        .filter { it != thisPath }
+        .distinct()
+        .map { dependencies.project(mapOf("path" to it)) }
+}
+
+/** [ProjectDependency.getPath] was added in Gradle 8.11. */
+private fun ProjectDependency.projectPath(): String =
+    if (CurrentGradleVersion >= "8.11") {
+        path
+    } else {
+        @Suppress("DEPRECATION")
+        dependencyProject.path
+    }
 
 
 internal const val INTERNAL_CONF_DESCRIPTION_TAG = "[Internal Dokka Configuration]"

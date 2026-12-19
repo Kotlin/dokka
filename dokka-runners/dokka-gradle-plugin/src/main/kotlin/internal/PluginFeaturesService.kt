@@ -254,6 +254,22 @@ constructor(
             .orElse(true)
 
     /**
+     * Control whether the project dependencies of an aggregated project are also aggregated.
+     *
+     * Disabled by default, because enabling it can add subprojects to an existing publication.
+     *
+     * It must be set for the whole build, for example in the root `gradle.properties` file,
+     * because the dependencies are added by each aggregated project.
+     *
+     * @see org.jetbrains.dokka.gradle.dependencies.BaseDependencyManager.transitiveProjectDependencies
+     */
+    val enableTransitiveAggregation: Provider<Boolean> =
+        providers.gradleProperty("org.jetbrains.dokka.gradle.enableTransitiveAggregation")
+            .forUseAtConfigurationTimeCompat()
+            .toBoolean()
+            .orElse(false)
+
+    /**
      * Enable DGP's workaround for KT-80551.
      *
      * DGP will manually register metadata compilations for Wasm source sets.
