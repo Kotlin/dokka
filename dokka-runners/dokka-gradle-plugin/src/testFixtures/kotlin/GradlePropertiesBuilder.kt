@@ -79,6 +79,7 @@ data class GradlePropertiesBuilder(
         var k2Analysis: Boolean? = null,
         var k2AnalysisNoWarn: Boolean? = null,
         var enableLogHtmlPublicationLink: Boolean? = false,
+        var enableTransitiveAggregation: Boolean? = null,
     )
 
     /** Gradle Daemon JVM args. */
@@ -113,6 +114,7 @@ data class GradlePropertiesBuilder(
             putNotNull("org.jetbrains.dokka.experimental.tryK2", k2Analysis)
             putNotNull("org.jetbrains.dokka.experimental.tryK2.noWarn", k2AnalysisNoWarn)
             putNotNull("org.jetbrains.dokka.gradle.enableLogHtmlPublicationLink", enableLogHtmlPublicationLink)
+            putNotNull("org.jetbrains.dokka.gradle.enableTransitiveAggregation", enableTransitiveAggregation)
         }
 
         with(kotlin) {

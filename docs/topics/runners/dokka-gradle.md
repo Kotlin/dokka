@@ -182,6 +182,56 @@ The generated documentation is aggregated as follows:
 See our [multi-project example](https://github.com/Kotlin/dokka/tree/2.0.0/examples/gradle-v2/multimodule-example)
 for more details.
 
+#### Aggregate project dependencies
+
+DGP can also aggregate the subprojects that an aggregated subproject depends on, if they apply the Dokka plugin.
+This is disabled by default for backwards compatibility. To enable it, add the following property to the `gradle.properties` file of the root project:
+
+```properties
+org.jetbrains.dokka.gradle.enableTransitiveAggregation=true
+```
+
+When it is enabled:
+
+* Project dependencies of the main source sets are followed transitively,
+  whether they are declared with `api`, `implementation`, `compileOnly`, or `runtimeOnly`.
+* Project dependencies of test source sets are not followed.
+* Project dependencies of a custom configuration are only followed if it is extended by a configuration of a main source set,
+  such as `implementation`.
+* The project dependencies of a subproject are only followed if it applies the Dokka plugin for the same output format.
+* The project dependencies of an Android subproject that does not use Kotlin are not followed.
+* Subprojects whose Dokka publication is disabled are not aggregated, but their project dependencies are still followed.
+  Set `enabled` where the subproject is configured: a later change might not take effect
+  if another plugin has already read the outgoing artifacts of the subproject.
+* Tasks that resolve every configuration, for example to lock dependencies, can fail
+  if a subproject that does not apply the Dokka plugin is found this way.
+
+If a subproject is missing because a project dependency is not followed, add it to the `dokka` configuration of the aggregating project.
+
+For example, if `implementation(project(":childProjectC"))` is declared in `:childProjectA`,
+then both subprojects are aggregated with `dokka(project(":childProjectA"))`.
+
+To leave a subproject out, exclude it from the `dokka` configuration of the aggregating project:
+
+```kotlin
+configurations.dokka {
+    exclude(module = "childProjectC")
+}
+```
+
+A subproject is excluded by its name. If several subprojects have the same name, also pass the `group` of the one to exclude:
+
+```kotlin
+configurations.dokka {
+    exclude(group = "com.example.internal", module = "childProjectC")
+}
+```
+
+Gradle identifies a project in a dependency graph by its group and name
+(see [gradle/gradle#847](https://github.com/gradle/gradle/issues/847)).
+If several subprojects have the same name and group, only one of them is aggregated,
+and they cannot be excluded separately.
+
 #### Directory of aggregated documentation
 
 When DGP aggregates subprojects, each subproject has its own subdirectory within the aggregated documentation.

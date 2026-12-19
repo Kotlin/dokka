@@ -147,6 +147,8 @@ class FormatDependenciesManager(
             description =
                 "$INTERNAL_CONF_DESCRIPTION_TAG Shared Dokka Plugins for consumers that will assemble a $formatName Publication using the Dokka Module that this project produces."
             consumable()
+            // Don't extend `transitiveProjectDependencies`: this classpath is resolved strictly,
+            // so a `java-platform` project without Dokka would fail the aggregating project.
             extendsFrom(dokkaPublicationPluginClasspathApiOnly)
             attributes {
                 dokkaJvmJar()
@@ -229,6 +231,7 @@ class FormatDependenciesManager(
             baseAttributes = baseAttributes,
             formatAttributes = formatAttributes,
             declaredDependencies = baseDependencyManager.declaredDependencies,
+            transitiveProjectDependencies = baseDependencyManager.transitiveProjectDependencies,
             baseConfigurationName = configurationNames.dokka,
         )
 }

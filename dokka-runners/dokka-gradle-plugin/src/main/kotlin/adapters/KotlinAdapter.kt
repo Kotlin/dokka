@@ -100,6 +100,13 @@ abstract class KotlinAdapter @Inject constructor(
             dokkaExtension = dokkaExtension,
             sourceSetDetails = sourceSetDetails,
         )
+
+        dokkaExtension.baseDependencyManager.transitiveProjectDependencies?.withDependencies {
+            allKotlinCompilationDetails.get()
+                .filter { it.publishedCompilation.get() }
+                .flatMap { it.dependencyConfigurationNames }
+                .forEach { addAll(project.projectDependenciesOf(it)) }
+        }
     }
 
     /** Register a [DokkaSourceSetSpec] for each element in [sourceSetDetails]. */
@@ -369,6 +376,12 @@ private data class KotlinCompilationDetails(
 
     /** [KotlinCompilation.defaultSourceSet] name. */
     val defaultSourceSetName: String,
+
+    /**
+     * [KotlinCompilation.compileDependencyConfigurationName],
+     * and [KotlinCompilation.runtimeDependencyConfigurationName] if the compilation has runtime dependencies.
+     */
+    val dependencyConfigurationNames: List<String>,
 )
 
 
@@ -456,6 +469,10 @@ private class KotlinCompilationDetailsBuilder(
             dependentSourceSetNames = dependentSourceSetNames.toSet(),
             compilationClasspath = compilationClasspath,
             defaultSourceSetName = compilation.defaultSourceSet.name,
+            dependencyConfigurationNames = listOfNotNull(
+                compilation.compileDependencyConfigurationName,
+                compilation.runtimeDependencyConfigurationName,
+            ),
             isMetadata = target is KotlinMetadataTarget,
         )
     }

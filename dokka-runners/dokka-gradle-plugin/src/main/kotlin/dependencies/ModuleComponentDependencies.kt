@@ -29,6 +29,7 @@ class ModuleComponentDependencies(
     private val baseAttributes: BaseAttributes,
     private val formatAttributes: FormatAttributes,
     declaredDependencies: Configuration,
+    transitiveProjectDependencies: Configuration?,
     baseConfigurationName: String,
 ) {
     private val formatName: String get() = formatAttributes.format.name
@@ -52,6 +53,7 @@ class ModuleComponentDependencies(
                 "$INTERNAL_CONF_DESCRIPTION_TAG Provides Dokka $formatName $componentName files for consumption by other subprojects."
             consumable()
             extendsFrom(declaredDependencies)
+            transitiveProjectDependencies?.let { extendsFrom(it) }
             attributes {
                 attribute(USAGE_ATTRIBUTE, baseAttributes.dokkaUsage)
                 attribute(DokkaFormatAttribute, formatAttributes.format.name)
