@@ -87,10 +87,19 @@ abstract class DokkaFormatPlugin(
                 providers = providers,
             )
 
+            val isTransitiveAggregationEnabled =
+                dokkaExtension.baseDependencyManager.transitiveProjectDependencies != null
+
             formatDependencies.moduleOutputDirectories
                 .outgoing
                 .outgoing
-                .artifact(dokkaTasks.generateModule.map { it.outputDirectory }) {
+                .artifacts(
+                    // A disabled publication has no module, so the aggregating project fails.
+                    // With transitive aggregation the project might not have been declared, so it is left out instead.
+                    publication.enabled.map { enabled ->
+                        if (enabled || !isTransitiveAggregationEnabled) listOf(dokkaTasks.generateModule.map { it.outputDirectory }) else emptyList()
+                    }
+                ) {
                     builtBy(dokkaTasks.generateModule)
                     type = "dokka-module-directory"
                 }
