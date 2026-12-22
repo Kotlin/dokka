@@ -51,6 +51,7 @@ constructor(
             withType<DokkaHtmlPluginParameters>().configureEach {
                 separateInheritedMembers.convention(false)
                 mergeImplicitExpectActualDeclarations.convention(false)
+                includeFonts.convention(true)
             }
         }
     }

@@ -266,11 +266,19 @@ public class DokkaBase : DokkaPlugin() {
         htmlPreprocessors with AssetsInstaller order { after(rootCreator) } applyIf { !delayTemplateSubstitution }
     }
 
+    public val fontsInstaller: Extension<PageTransformer, *, *> by extending {
+        htmlPreprocessors providing ::FontsInstaller order {
+            after(rootCreator)
+            after(stylesInstaller)
+        } applyIf { !delayTemplateSubstitution }
+    }
+
     public val customResourceInstaller: Extension<PageTransformer, *, *> by extending {
         htmlPreprocessors providing { ctx -> CustomResourceInstaller(ctx) } order {
             after(stylesInstaller)
             after(scriptsInstaller)
             after(assetsInstaller)
+            after(fontsInstaller)
         }
     }
 

@@ -80,13 +80,15 @@ public class ScriptsInstaller(private val dokkaContext: DokkaContext) : PageTran
         }
 }
 
+private const val UI_KIT_STYLESHEET = "ui-kit/ui-kit.min.css"
+
 public class StylesInstaller(private val dokkaContext: DokkaContext) : PageTransformer {
     private val stylesPages = listOf(
         "styles/style.css",
         "styles/main.css",
         "styles/prism.css",
         "styles/logo-styles.css",
-        "ui-kit/ui-kit.min.css"
+        UI_KIT_STYLESHEET
     )
 
     override fun invoke(input: RootPageNode): RootPageNode =
@@ -102,7 +104,6 @@ public class StylesInstaller(private val dokkaContext: DokkaContext) : PageTrans
 
 public object AssetsInstaller : PageTransformer {
     private val imagesPages = listOf(
-        // images
         "images/abstract-class-kotlin.svg",
         "images/abstract-class.svg",
         "images/annotation-kotlin.svg",
@@ -133,9 +134,25 @@ public object AssetsInstaller : PageTransformer {
         "images/typealias-kotlin.svg",
         "images/copy-icon.svg",
         "images/success-icon.svg",
-        "images/anchor-copy-icon.svg",
+        "images/anchor-copy-icon.svg"
+    )
 
-        // fonts
+    override fun invoke(input: RootPageNode): RootPageNode = input.modified(
+        children = input.children + imagesPages.toRenderSpecificResourcePage()
+    )
+}
+
+/**
+ * Adds the fonts used by the UI kit stylesheet.
+ *
+ * If [DokkaBaseConfiguration.includeFonts] is disabled, removes the `@font-face` rules from the stylesheet instead,
+ * so that browsers use system fonts and don't request missing files.
+ */
+internal class FontsInstaller(dokkaContext: DokkaContext) : PageTransformer {
+    private val includeFonts = configuration<DokkaBase, DokkaBaseConfiguration>(dokkaContext)?.includeFonts
+        ?: DokkaBaseConfiguration.includeFontsDefault
+
+    private val fontPages = listOf(
         "ui-kit/fonts/inter-latin-400-normal.woff2",
         "ui-kit/fonts/inter-latin-600-normal.woff2",
         "ui-kit/fonts/jetbrains-mono-latin-400-normal.woff2",
@@ -143,8 +160,25 @@ public object AssetsInstaller : PageTransformer {
     )
 
     override fun invoke(input: RootPageNode): RootPageNode = input.modified(
-        children = input.children + imagesPages.toRenderSpecificResourcePage()
+        children = if (includeFonts) {
+            input.children + fontPages.toRenderSpecificResourcePage()
+        } else {
+            input.children.map { if (it.name == UI_KIT_STYLESHEET) stylesheetWithoutFonts() else it }
+        }
     )
+
+    private fun stylesheetWithoutFonts(): RendererSpecificResourcePage {
+        val stylesheet = checkNotNull(javaClass.getResource("/dokka/$UI_KIT_STYLESHEET")).readText()
+        return RendererSpecificResourcePage(
+            name = UI_KIT_STYLESHEET,
+            children = emptyList(),
+            strategy = RenderingStrategy.Write(stylesheet.replace(fontFaceRule, ""))
+        )
+    }
+
+    private companion object {
+        private val fontFaceRule = Regex("""@font-face\s*\{[^}]*}""")
+    }
 }
 
 private fun List<String>.toRenderSpecificResourcePage(): List<RendererSpecificResourcePage> =
