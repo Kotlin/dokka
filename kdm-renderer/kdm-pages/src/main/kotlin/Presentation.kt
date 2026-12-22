@@ -8,6 +8,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import org.jetbrains.kotlin.documentation.KdClass
+import org.jetbrains.kotlin.documentation.KdClassKind
 import org.jetbrains.kotlin.documentation.KdConstructor
 import org.jetbrains.kotlin.documentation.KdElement
 import org.jetbrains.kotlin.documentation.KdFragment
@@ -74,7 +75,8 @@ data class PackageEntry(
  * Notes:
  *  - constructors cannot appear at the package level, so no group for them;
  *  - a typealias goes into Types, as in Dokka v1;
- *  - the row signature (`fun foo(): Bar`) comes later, with signature tokens;
+ *  - the row signature is minimal for now (keyword + name); parameters, types and
+ *    literals come next, from the `uitest.signature` showcase data;
  *  - the enum order of [MemberGroupKind] is the group order on the page (K-07).
  */
 @Serializable
@@ -91,27 +93,99 @@ enum class MemberGroupKind {
     PROPERTIES,
 }
 
-/** One row of a member group on the package page. */
+/**
+ * One row of a member group on the package page.
+ *
+ * [name] is plain, for search and sorting; the signature carries the linked display name.
+ * [documentation] is the full KDoc of the declaration — same text as the member page shows;
+ * whether to show it whole or shortened is a UI decision. Null until KDM carries docs.
+ */
 @Serializable
 data class MemberEntry(
     /** Simple declaration name: "Foo", "printHello". */
     val name: String,
     /** Ready url of the member page: "/jvm/org.jetbrains.dokka.uitest/Foo/". */
     val url: String,
+    /** How the declaration is shown: "class Foo", later "fun <T> foo(bar: Int): String". */
+    val signature: Signature,
+    /** Full KDoc of the declaration; null until KDM carries documentation. */
+    val documentation: DocBlock? = null,
 )
 
-/** Group and display name of a package-level declaration; null when it owes no row. */
-private fun memberGroupEntry(element: KdElement): Pair<MemberGroupKind, String>? = when (element) {
-    is KdClass -> MemberGroupKind.TYPES to element.name
-    is KdTypealias -> MemberGroupKind.TYPES to element.name
-    is KdFunction -> MemberGroupKind.FUNCTIONS to element.name
-    is KdProperty -> MemberGroupKind.PROPERTIES to element.name
+/**
+ * How a declaration is shown in a row or a page header: a list of meaning-tagged tokens.
+ * Rendering is plain concatenation of [SigToken.text]; spacing lives in the texts, so the
+ * UI makes no layout decisions. Links come later, with reference resolution — for now
+ * only the declaration name links to its own page.
+ */
+@Serializable
+data class Signature(
+    val tokens: List<SigToken>,
+)
+
+/** One piece of a [Signature]. [role] carries the meaning; the UI maps it to style. */
+@Serializable
+data class SigToken(
+    val text: String,
+    val role: SigTokenRole,
+    /** Url when the piece leads to a page; null for plain text. */
+    val link: String? = null,
+)
+
+/**
+ * Token roles, grounded in the `uitest.signature` showcase: KEYWORD (class, fun),
+ * MODIFIER (suspend, operator, noinline), ANNOTATION (@Foo), NAME (Signature, invoke),
+ * PARAMETER (firstParam), TYPE (SimpleKotlinClass, T), LITERAL ("hello", 0),
+ * PUNCT (`( ) : , = < > . ->`).
+ */
+enum class SigTokenRole {
+    KEYWORD,
+    MODIFIER,
+    ANNOTATION,
+    NAME,
+    PARAMETER,
+    TYPE,
+    LITERAL,
+    PUNCT,
+}
+
+/**
+ * Documentation text: the brief of a row, the full docs of a page, a package description.
+ *
+ * Interim shape: a markdown string, because KDM's `KdDocumentation` is itself a
+ * placeholder (KT-88346). Replaced with the real KDM form when that lands.
+ */
+@Serializable
+data class DocBlock(
+    val markdown: String,
+)
+
+/** Group, name and signature keyword of a package-level declaration; null when it owes no row. */
+private data class GroupedMember(
+    val group: MemberGroupKind,
+    val name: String,
+    val keyword: String,
+)
+
+private fun memberGroupEntry(element: KdElement): GroupedMember? = when (element) {
+    is KdClass -> GroupedMember(MemberGroupKind.TYPES, element.name, element.classKind.keyword())
+    is KdTypealias -> GroupedMember(MemberGroupKind.TYPES, element.name, "typealias")
+    is KdFunction -> GroupedMember(MemberGroupKind.FUNCTIONS, element.name, "fun")
+    is KdProperty -> GroupedMember(MemberGroupKind.PROPERTIES, element.name, if (element.isMutable) "var" else "val")
     is KdConstructor,
     is KdModule,
     is KdPackage,
     is KdRefinedElement,
     is KdInheritedMember,
     -> null
+}
+
+private fun KdClassKind.keyword(): String = when (this) {
+    KdClassKind.CLASS -> "class"
+    KdClassKind.INTERFACE -> "interface"
+    KdClassKind.OBJECT -> "object"
+    KdClassKind.ENUM_CLASS -> "enum class"
+    KdClassKind.ANNOTATION_CLASS -> "annotation class"
 }
 
 /**
@@ -142,8 +216,17 @@ fun buildContent(fragment: KdFragment, page: Page): List<ContentNode> = when (pa
     PageKind.PACKAGE -> {
         val members = page.children.mapNotNull { child ->
             val element = child.represents.singleOrNull()?.let { fragment.elements[it.id] }
-            element?.let(::memberGroupEntry)?.let { (kind, name) ->
-                kind to MemberEntry(name = name, url = child.url)
+            element?.let(::memberGroupEntry)?.let { member ->
+                member.group to MemberEntry(
+                    name = member.name,
+                    url = child.url,
+                    signature = Signature(
+                        listOf(
+                            SigToken(text = "${member.keyword} ", role = SigTokenRole.KEYWORD),
+                            SigToken(text = member.name, role = SigTokenRole.NAME, link = child.url),
+                        )
+                    ),
+                )
             }
         }
         MemberGroupKind.entries.mapNotNull { kind ->

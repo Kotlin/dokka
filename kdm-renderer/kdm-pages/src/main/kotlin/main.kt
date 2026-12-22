@@ -24,6 +24,9 @@ import java.io.File
 private const val DEFAULT_MODEL =
     "kdm-renderer/kdm-pages/models/jvm/model.json"
 
+private const val OUT_DIR =
+    "kdm-renderer/kdm-pages/out"
+
 fun main(args: Array<String>) {
     val file = args.firstOrNull()?.let(::File) ?: File(repoRoot(), DEFAULT_MODEL)
     println(file.absolutePath)
@@ -47,19 +50,35 @@ fun main(args: Array<String>) {
         pageSet.urls().forEach { println("    $it") }
 
         println("  presentation model (pages with content):")
+        val presentation = linkedMapOf<String, List<ContentNode>>()
         pageSet.modules.flatMap { it.allPages() }.forEach { page ->
             val content = buildContent(fragment, page)
             if (content.isNotEmpty()) {
                 println("    ${page.url}")
                 println(PJson.encodeToString(content))
+                presentation[page.url] = content
             }
         }
+        writePresentation(file, presentation)
     }
 
 }
 
 private fun JsonObject.name(): String =
     (this["name"] ?: this["fragmentName"])?.jsonPrimitive?.contentOrNull ?: "?"
+
+/**
+ * Writes the presentation model to [OUT_DIR], one file per model, named after the
+ * model's directory (`models/jvm/model.json` -> `presentation-jvm.json`), like the
+ * existing `urls-*.txt` outputs. The shape is a map: page url -> its content nodes.
+ */
+private fun writePresentation(modelFile: File, presentation: Map<String, List<ContentNode>>) {
+    val suffix = modelFile.parentFile?.name ?: modelFile.nameWithoutExtension
+    val outFile = File(repoRoot(), "$OUT_DIR/presentation-$suffix.json")
+    outFile.parentFile.mkdirs()
+    outFile.writeText(PJson.encodeToString(presentation))
+    println("  presentation model written to ${outFile.absolutePath}")
+}
 
 /**
  * Packages of a fragment. Three shapes are on disk, all read here:

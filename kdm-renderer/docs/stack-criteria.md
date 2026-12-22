@@ -1,7 +1,10 @@
 # Evaluation criteria for the renderer's frontend stack
 
-Status: **skeleton** — the criteria below are proposed; weights, gates and the
-candidate list are unfilled. Nothing here picks a stack.
+Status: **decided** — [ADR-0005](decisions/ADR-0005-rendering-stack-kotlinx-html.md) picks
+kotlinx.html in a single JVM process (candidate A-02) on the gates. The weighted scoring
+(§ 5–§ 9) was never run: no gate-passing candidate competed with it. The criteria remain
+the evaluation record, and the checklist any future re-evaluation must score against —
+with measured evidence per § 12.
 
 ## 1. What this document is for
 
@@ -164,8 +167,13 @@ the browser.
 
 | Candidate | K-01 toolchain | K-02 JDK | K-03 OS/arch | K-04 offline | K-05 static | K-06 licence | K-07 determinism | K-08 size | Verdict |
 |---|---|---|---|---|---|---|---|---|---|
-| A-01 | | | | | | | | | |
-| A-02 | | | | | | | | | |
+| A-01 — React via GraalJS, in-process | pass | fail (needs 17/21+, baseline is 8; Q-030) | pass | pass | pass | unresolved (`resc-ui`, Q-033) | untested (no spike) | fail (40–60 MB of jars; Q-034 pending numbers) | **rejected — ADR-0005** |
+| A-02 — kotlinx.html, in-process | pass | pass | pass | pass | pass | pass | ours to verify (generate-twice check) | pass | **accepted — ADR-0005** |
+
+A-01's K-02/K-08 rejections are conditional on Q-030/Q-034 — see the *Conditional*
+paragraph of ADR-0005. The weighted summary below was never filled: the gates ended the
+comparison. § 5–§ 9 remain the checklist the accepted stack must satisfy during
+implementation (notably K-10…K-16, K-31, K-40…K-44).
 
 ### Weighted summary (fill after the gates)
 
@@ -196,22 +204,14 @@ the candidate card.
 
 ## 13. Questions this document waits on
 
-Proposed additions to `questions.md`, numbered from Q-030 to avoid collision.
+The questions formerly proposed here (Q-030…Q-036) are now tracked in `questions.md`
+under *Rendering stack*. [ADR-0005](decisions/ADR-0005-rendering-stack-kotlinx-html.md)
+answers Q-031, Q-033 (mooted) and Q-036; Q-030 and Q-034 keep the gate record formal.
 
-| ID | Question | Blocks |
-|---|---|---|
-| Q-030 | Minimum JDK for *running* the new renderer. Today's toolchain baseline is 8; GraalJS needs 17/21+ | K-02, and therefore every pure-JVM JS-engine option |
-| Q-031 | How strictly "everything inside the JVM"? Pure bytecode in-process / per-platform native binaries shipped as a dependency / a runtime downloaded on first use | K-01, K-03 — decides whether Javet, QuickJS, native GraalJS are on the table |
-| Q-032 | Does "static HTML" mean *readable with JS disabled*, or only *files served without a server*? | K-10, and whether build-time prerendering is required at all |
-| Q-033 | Can `resc-ui` ship inside an Apache-2 artifact on Maven Central? The current output already vendors a `ui-kit` (S-06) — confirm what that precedent actually permits | K-06, K-35 |
-| Q-034 | Budgets: acceptable generation time and added artifact size, as numbers | K-08, K-20 |
-| Q-035 | Who owns the renderer's frontend long-term — the frontend team, the Dokka team, or shared? An answer changes K-30, K-31, K-32 substantially | § 7 weights |
-| Q-036 | Is an optional SPA output actually wanted, or merely tolerated? | K-44 |
-
-Existing questions that also gate this file: Q-002 (non-HTML formats → K-26),
-Q-003 (versioning/all-modules → K-43), Q-004 (extension-point compatibility → K-40),
-Q-005 (reference projects → § 12), Q-013 (identity/URLs → K-14), ADR-0001
-(renderer-side indices → K-24).
+Existing questions that still gate implementation: Q-002 (non-HTML formats → K-26),
+Q-003 (versioning/all-modules → K-43), Q-004 (extension-point compatibility → K-40,
+now via Q-053), Q-005 (reference projects → § 12), Q-013 (identity/URLs → K-14),
+ADR-0001 (renderer-side indices → K-24).
 
 ## 14. Explicitly not criteria
 
