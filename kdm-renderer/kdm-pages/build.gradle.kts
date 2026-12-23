@@ -19,6 +19,7 @@ kotlin {
 dependencies {
     implementation(project.dependencies.platform(libs.kotlinxSerialization.bom))
     implementation(libs.kotlinxSerialization.json)
+    implementation(libs.kotlinx.html)
 }
 
 application {

@@ -3,9 +3,14 @@
 A prototype that answers one question: **given KDM json, can we derive the set of page
 URLs the renderer is supposed to produce?**
 
-No HTML, no frontend. Input — the `kdm/model.json` files produced as a side effect of a
-normal Dokka run; output — a sorted text file, one URL per line, diffable against the
-current Dokka output.
+Stage 1 produces the answer as data: a page tree (`PageSet`) and a presentation model
+per page. Stage 2 (`HtmlRenderer`) turns that into a browsable static site —
+`out/site-<model>/`, one HTML file per page, a left-side TOC on every page, no JS
+(`<details>` expands the TOC; links are relative, so `file://` works).
+
+Input — the `kdm/model.json` files produced as a side effect of a normal Dokka run;
+URL output — a sorted text file, one URL per line, diffable against the current Dokka
+output.
 
 Why Kotlin and not TS: URL/identity is not a frontend concern. It is the model's contract
 (G-01, Q-013, S-01 `package-list`, S-02 search index, S-03 navigation) and it is produced
@@ -34,6 +39,17 @@ JAVA_HOME=$(/usr/libexec/java_home -v 21) ./gradlew -q :kdm-renderer:kdm-pages:r
 JAVA_HOME=$(/usr/libexec/java_home -v 21) ./gradlew -q :kdm-renderer:kdm-pages:run \
   --args="$PWD/kdm-renderer/samples/kdp/kdm-sample.json"
 ```
+
+Outputs, per model (`models/jvm/model.json` -> `*-jvm`): `out/urls` printed to stdout,
+`out/presentation-<model>.json`, and `out/site-<model>/` — the HTML site, open
+`out/site-<model>/index.html` in a browser. The module page is the site root, as in a
+single-module v1 site.
+
+URL parity with the baseline (`expected.txt`, jvm rows): every one of the 102 expected
+URLs is produced. Known extras (step 5, Q-025 — "what owes no page"): implicit
+constructors of the two annotation classes, and enum synthetic members
+(`compareTo`, `describeConstable`, `getDeclaringClass` on both enums, `entries` on the
+Java enum) — 9 pages the migrated model carries but v1 filters.
 
 The default input is migrated from the branch `saveModule` output, which only a Dokka run
 from this branch writes — a site generated from `master` has no `kdm/` directory. Regenerate
@@ -114,9 +130,10 @@ KDM it writes is inflated the same way. Useful as input to look at, useless as a
 |---|---|---|---|
 | 0 | Inventory of the input | `out/inventory-*.txt` read by hand | done, but measured on branch-generated KDM |
 | 1 | Baseline of expected URLs | `expected.txt`, 131 lines, from a master-generated site | done |
-| 2 | Module / package / classlike pages, no name sanitization | `out/urls-*.txt` vs the container rows of `expected.txt` | redo — the numbers on record were measured against the wrong baseline |
-| 3 | `identifierToFilename` ported from `DokkaLocationProvider` | P-05, P-06 converge | todo |
-| 4 | Member pages: constructors (P-09), top-level (P-10), members (P-11) | overload collisions become a number | todo |
-| 5 | What owes no page: materialized externals (Q-025), P-04, P-07, P-08 | diff shrinks to the fragment question | todo |
-| 6 | Fragments: one page per declaration (Q-017, E-044) | kmp diff closes | todo |
+| 2 | Module / package / classlike pages | all 102 jvm rows of `expected.txt` produced | done |
+| 3 | `identifierToFilename` ported from `DokkaLocationProvider` | P-05, P-06 converge | done |
+| 4 | Member pages: constructors (P-09), top-level (P-10), members (P-11); overloads merge into one page | jvm diff: no missing rows, 9 extras below | done |
+| 5 | What owes no page: materialized externals (Q-025), P-04, P-07, P-08 | diff shrinks to the fragment question | todo — the 9 extras are annotation-class constructors and enum synthetics |
+| 6 | Fragments: one page per declaration (Q-017, E-044) | kmp diff closes | todo — kmp renders its first fragment only |
 | 7 | Multi-module aggregate (ADR-0002) | `/`, `/jvm/`, `/kmp/` under one root | todo |
+| 8 | HTML stage 2 (ADR-0005): `HtmlRenderer`, inline TOC, full signatures | `out/site-jvm/`, 111 pages, 12k hrefs, 0 broken | done — skeleton; no KDoc (model has none), no annotations/deprecation, type tokens unlinked |

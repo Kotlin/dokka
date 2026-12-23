@@ -49,17 +49,14 @@ fun main(args: Array<String>) {
         println("  page set urls:")
         pageSet.urls().forEach { println("    $it") }
 
-        println("  presentation model (pages with content):")
+        println("  presentation model:")
         val presentation = linkedMapOf<String, List<ContentNode>>()
         pageSet.modules.flatMap { it.allPages() }.forEach { page ->
             val content = buildContent(fragment, page)
-            if (content.isNotEmpty()) {
-                println("    ${page.url}")
-                println(PJson.encodeToString(content))
-                presentation[page.url] = content
-            }
+            presentation[page.url] = content
         }
         writePresentation(file, presentation)
+        writeSite(file, pageSet, presentation)
     }
 
 }
@@ -78,6 +75,17 @@ private fun writePresentation(modelFile: File, presentation: Map<String, List<Co
     outFile.parentFile.mkdirs()
     outFile.writeText(PJson.encodeToString(presentation))
     println("  presentation model written to ${outFile.absolutePath}")
+}
+
+/**
+ * Stage 2 (ADR-0005): renders the page set into static HTML — `out/site-<model>/`,
+ * one browsable site per input model. The module page is the site root.
+ */
+private fun writeSite(modelFile: File, pageSet: PageSet, presentation: Map<String, List<ContentNode>>) {
+    val suffix = modelFile.parentFile?.name ?: modelFile.nameWithoutExtension
+    val outDir = File(repoRoot(), "$OUT_DIR/site-$suffix")
+    HtmlRenderer(outDir).render(pageSet, presentation)
+    println("  html site written to ${outDir.absolutePath}")
 }
 
 /**
