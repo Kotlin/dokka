@@ -136,15 +136,9 @@ public object AssetsInstaller : PageTransformer {
         "images/anchor-copy-icon.svg",
 
         // fonts
-        "ui-kit/fonts/inter-latin-400-italic.woff",
-        "ui-kit/fonts/inter-latin-400-italic.woff2",
-        "ui-kit/fonts/inter-latin-400-normal.woff",
         "ui-kit/fonts/inter-latin-400-normal.woff2",
-        "ui-kit/fonts/inter-latin-600-normal.woff",
         "ui-kit/fonts/inter-latin-600-normal.woff2",
-        "ui-kit/fonts/jetbrains-mono-latin-400-normal.woff",
         "ui-kit/fonts/jetbrains-mono-latin-400-normal.woff2",
-        "ui-kit/fonts/jetbrains-mono-latin-600-normal.woff",
         "ui-kit/fonts/jetbrains-mono-latin-600-normal.woff2"
     )
 
