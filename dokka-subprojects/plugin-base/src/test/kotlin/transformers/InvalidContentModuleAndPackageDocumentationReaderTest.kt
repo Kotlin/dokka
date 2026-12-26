@@ -27,7 +27,7 @@ class InvalidContentModuleAndPackageDocumentationReaderTest : AbstractContextMod
     fun materializeInclude() {
         includeA.writeText(
             """
-            Invalid random stuff 
+            # Compose UI components
             
             # Module moduleA
             Simple stuff
@@ -80,7 +80,8 @@ class InvalidContentModuleAndPackageDocumentationReaderTest : AbstractContextMod
         val exception =
             runCatching { readerA.read(dModule(name = "moduleA", sourceSets = setOf(sourceSetA))) }.exceptionOrNull()
         assertEquals(
-            "Unexpected classifier: \"Invalid\", expected either \"Module\" or \"Package\". \n" +
+            "Unexpected classifier: \"#\", expected either \"Module\" or \"Package\".\n" +
+                    "${includeA.canonicalPath}: # Compose UI components\n" +
                     "For more information consult the specification: https://kotlinlang.org/docs/dokka-module-and-package-docs.html",
             exception?.message
         )
