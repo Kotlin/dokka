@@ -35,7 +35,9 @@ internal fun parseFromKDocTag(
         DocumentationNode(
             allTags.map { tag ->
                 val links = mutableMapOf<String, KDocLink>()
-                tag.forEachDescendantOfType<KDocLink>{
+                tag.forEachDescendantOfType<KDocLink>(
+                    canGoInside = { it == tag || it !is KDocTag || (tag is KDocSection && it.knownTag == tag.knownTag) }
+                ) {
                     links[it.getLinkText()] = it
                 }
 
@@ -107,10 +109,6 @@ private fun getAllKDocTags(kDocImpl: PsiElement): List<KDocTag> =
     }
 
 // copied-pasted from [org.jetbrains.kotlin.psi.psiUtil.forEachDescendantOfType]
-private inline fun <reified T : PsiElement> PsiElement.forEachDescendantOfType(noinline action: (T) -> Unit) {
-    forEachDescendantOfType({ true }, action)
-}
-
 private inline fun <reified T : PsiElement> PsiElement.forEachDescendantOfType(
     crossinline canGoInside: (PsiElement) -> Boolean,
     noinline action: (T) -> Unit
