@@ -8,6 +8,7 @@ import org.jetbrains.dokka.Platform
 import org.jetbrains.dokka.base.renderers.sourceSets
 import org.jetbrains.dokka.links.DRI
 import org.jetbrains.dokka.model.*
+import org.jetbrains.dokka.model.properties.ExtraProperty
 import org.jetbrains.dokka.model.properties.PropertyContainer
 import org.jetbrains.dokka.model.properties.WithExtraProperties
 import org.jetbrains.dokka.pages.*
@@ -155,12 +156,19 @@ public data class JavadocPropertyNode(
     override val extra: PropertyContainer<DProperty> = PropertyContainer.empty()
 ) : AnchorableJavadocNode(name, dri), WithJavadocExtra<DProperty>, WithBrief
 
-public data class JavadocTagWrapper(
+internal data class JavadocTagWrapper(
     val name: String,
     val type: ContentNode,
     val description: List<ContentNode>,
     val address: DRI? = null
 )
+
+internal data class JavadocThrowsExtra(
+    val throwsTags: List<JavadocTagWrapper>
+) : ExtraProperty<DFunction> {
+    override val key: ExtraProperty.Key<DFunction, *> = JavadocThrowsExtra
+    companion object : ExtraProperty.Key<DFunction, JavadocThrowsExtra>
+}
 
 public data class JavadocFunctionNode(
     val signature: JavadocSignatureContentNode,
@@ -173,56 +181,8 @@ public data class JavadocFunctionNode(
 
     override val name: String,
     override val dri: DRI,
-    override val extra: PropertyContainer<DFunction> = PropertyContainer.empty(),
-    val throwsTags: List<JavadocTagWrapper> = emptyList()
+    override val extra: PropertyContainer<DFunction> = PropertyContainer.empty()
 ) : AnchorableJavadocNode(name, dri), WithJavadocExtra<DFunction>, WithBrief {
-    @Deprecated("Binary compatibility", level = DeprecationLevel.HIDDEN)
-    public constructor(
-        signature: JavadocSignatureContentNode,
-        brief: List<ContentNode>,
-        description: List<ContentNode>,
-        parameters: List<JavadocParameterNode>,
-        returnTagContent: List<ContentNode>,
-        sinceTagContent: List<List<ContentNode>>,
-        name: String,
-        dri: DRI,
-        extra: PropertyContainer<DFunction> = PropertyContainer.empty()
-    ) : this(
-        signature = signature,
-        brief = brief,
-        description = description,
-        parameters = parameters,
-        returnTagContent = returnTagContent,
-        sinceTagContent = sinceTagContent,
-        name = name,
-        dri = dri,
-        extra = extra,
-        throwsTags = emptyList()
-    )
-
-    @Deprecated("Binary compatibility", level = DeprecationLevel.HIDDEN)
-    public fun copy(
-        signature: JavadocSignatureContentNode = this.signature,
-        brief: List<ContentNode> = this.brief,
-        description: List<ContentNode> = this.description,
-        parameters: List<JavadocParameterNode> = this.parameters,
-        returnTagContent: List<ContentNode> = this.returnTagContent,
-        sinceTagContent: List<List<ContentNode>> = this.sinceTagContent,
-        name: String = this.name,
-        dri: DRI = this.dri,
-        extra: PropertyContainer<DFunction> = this.extra
-    ): JavadocFunctionNode = copy(
-        signature = signature,
-        brief = brief,
-        description = description,
-        parameters = parameters,
-        returnTagContent = returnTagContent,
-        sinceTagContent = sinceTagContent,
-        name = name,
-        dri = dri,
-        extra = extra,
-        throwsTags = this.throwsTags
-    )
 
     val isInherited: Boolean
         get() {

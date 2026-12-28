@@ -525,12 +525,6 @@ internal class JavadocClasslikeTemplateMapTest : AbstractJavadocTemplateMapTest(
         }
     }
 
-    private fun assertThrowsNode(node: Map<String, Any?>, expectedName: String, expectedType: String, expectedDescription: String){
-        assertEquals(expectedName, node["name"])
-        assertEquals(expectedType, node["type"])
-        assertEquals(expectedDescription, node["description"])
-    }
-
     private fun assertParameterNode(node: Map<String, Any?>, expectedName: String, expectedType: String, expectedDescription: String){
         assertEquals(expectedName, node["name"])
         assertEquals(expectedType, node["type"])

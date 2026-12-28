@@ -172,8 +172,7 @@ public open class JavadocPageCreator(context: DokkaContext) {
             },
             returnTagContent = returnToContentNodes(jvm),
             sinceTagContent = sinceToContentNodes(jvm),
-            extra = extra + indexesInDocumentation(),
-            throwsTags = throwsToJavadocTags(jvm)
+            extra = extra + indexesInDocumentation() + JavadocThrowsExtra(throwsToJavadocTags(jvm))
         )
     }
 
@@ -289,19 +288,19 @@ public open class JavadocPageCreator(context: DokkaContext) {
             JavadocTagWrapper(
                 name = throws.name,
                 type = typeNode,
-                description = rawDescription.stripParagraph(),
+                description = rawDescription.stripLeadingParagraph(),
                 address = throws.exceptionAddress
             )
         }
 
-    private fun List<ContentNode>.stripParagraph(): List<ContentNode> = map { node ->
-        when (node) {
-            is ContentGroup -> node.copy(
-                children = node.children.stripParagraph(),
-                style = node.style - TextStyle.Paragraph
-            )
-            else -> node
+    private fun List<ContentNode>.stripLeadingParagraph(): List<ContentNode> {
+        val first = firstOrNull() as? ContentGroup ?: return this
+        val updatedFirst = when {
+            TextStyle.Paragraph in first.style -> first.copy(style = first.style - TextStyle.Paragraph)
+            first.style.isEmpty() -> first.copy(children = first.children.stripLeadingParagraph())
+            else -> return this
         }
+        return listOf(updatedFirst) + drop(1)
     }
 }
 

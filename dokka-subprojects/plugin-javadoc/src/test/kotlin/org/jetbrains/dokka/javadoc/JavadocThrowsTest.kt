@@ -90,4 +90,84 @@ internal class JavadocThrowsTest : AbstractJavadocTemplateMapTest() {
             }
         }
     }
+
+    @Test
+    fun `should render throws in Java constructor details section`() {
+        val configuration = dokkaConfiguration {
+            sourceSets {
+                sourceSet {
+                    sourceRoots = listOf("src/main/java")
+                    classpath = listOfNotNull(jvmStdlibPath)
+                }
+            }
+        }
+        val writerPlugin = TestOutputWriterPlugin()
+
+        testInline(
+            """
+            /src/main/java/sample/TestJavaConstructorThrows.java
+            package sample;
+            public class TestJavaConstructorThrows {
+                /**
+                 * Creates a new instance.
+                 * @throws IllegalArgumentException if value is negative
+                 */
+                public TestJavaConstructorThrows(int value) {}
+            }
+            """,
+            configuration = configuration,
+            cleanupOutput = false,
+            pluginOverrides = listOf(writerPlugin, JavadocPlugin()),
+        ) {
+            renderingStage = { _, _ ->
+                val html = writerPlugin.writer.contents.getValue("sample/TestJavaConstructorThrows.html").let { Jsoup.parse(it) }
+                val throwsLabel = html.select(".details .throwsLabel").text()
+                assertEquals("Throws:", throwsLabel)
+
+                val dd = html.select(".details dl dd").first()
+                assertTrue(dd != null && dd.text().contains("IllegalArgumentException - if value is negative"))
+            }
+        }
+    }
+
+    @Test
+    fun `should preserve subsequent paragraphs in throws description`() {
+        val configuration = dokkaConfiguration {
+            sourceSets {
+                sourceSet {
+                    sourceRoots = listOf("src/main/kotlin")
+                    classpath = listOfNotNull(jvmStdlibPath)
+                }
+            }
+        }
+        val writerPlugin = TestOutputWriterPlugin()
+
+        testInline(
+            """
+            /src/main/kotlin/sample/TestMultiParagraphThrows.kt
+            package sample
+            class TestMultiParagraphThrows {
+                /**
+                 * @throws IllegalArgumentException description
+                 *
+                 * Also thrown when closed.
+                 */
+                fun run() {}
+            }
+            """,
+            configuration = configuration,
+            cleanupOutput = false,
+            pluginOverrides = listOf(writerPlugin, JavadocPlugin()),
+        ) {
+            renderingStage = { _, _ ->
+                val html = writerPlugin.writer.contents.getValue("sample/TestMultiParagraphThrows.html").let { Jsoup.parse(it) }
+                val dd = html.select(".details dl dd").first()
+                assertTrue(dd != null)
+                assertTrue(dd.text().contains("IllegalArgumentException - description Also thrown when closed."))
+                val paragraphs = dd.select("p")
+                assertEquals(1, paragraphs.size)
+                assertEquals("Also thrown when closed.", paragraphs.single().text())
+            }
+        }
+    }
 }

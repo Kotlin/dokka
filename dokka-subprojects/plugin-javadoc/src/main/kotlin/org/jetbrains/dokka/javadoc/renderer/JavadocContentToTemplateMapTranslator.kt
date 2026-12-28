@@ -129,7 +129,7 @@ internal class JavadocContentToTemplateMapTranslator(
             "inlineParameters" to node.parameters.joinToString { renderInlineParameter(it) },
             "returnTagContent" to htmlForContentNodes(node.returnTagContent, contextNode),
             "sinceTagContent" to node.sinceTagContent.map { htmlForContentNodes(it, contextNode) },
-            "throwsTags" to node.throwsTags.map { templateMapForThrowsNode(it) },
+            "throwsTags" to node.extra[JavadocThrowsExtra]?.throwsTags.orEmpty().map { templateMapForThrowsNode(it) },
             "anchorLink" to node.getAnchor(),
             "signature" to templateMapForSignatureNode(node.signature),
             "name" to node.name
