@@ -363,6 +363,7 @@ public abstract class org/jetbrains/dokka/gradle/engine/plugins/DokkaHtmlPluginP
 	public abstract fun getCustomStyleSheets ()Lorg/gradle/api/file/ConfigurableFileCollection;
 	public abstract fun getFooterMessage ()Lorg/gradle/api/provider/Property;
 	public abstract fun getHomepageLink ()Lorg/gradle/api/provider/Property;
+	public abstract fun getIncludeFonts ()Lorg/gradle/api/provider/Property;
 	public abstract fun getMergeImplicitExpectActualDeclarations ()Lorg/gradle/api/provider/Property;
 	public abstract fun getSeparateInheritedMembers ()Lorg/gradle/api/provider/Property;
 	public abstract fun getTemplatesDir ()Lorg/gradle/api/file/DirectoryProperty;

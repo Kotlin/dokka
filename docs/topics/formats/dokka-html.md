@@ -65,6 +65,7 @@ dokka {
         separateInheritedMembers.set(false)
         templatesDir.set(file("dokka/templates"))
         mergeImplicitExpectActualDeclarations.set(false)
+        includeFonts.set(true)
     }
 }
 ```
@@ -84,6 +85,7 @@ dokka {
             separateInheritedMembers.set(false)
             templatesDir.set(file("dokka/templates"))
             mergeImplicitExpectActualDeclarations.set(false)
+            includeFonts.set(true)
         }
     }
 }
@@ -112,6 +114,7 @@ dokka {
                 <separateInheritedMembers>false</separateInheritedMembers>
                 <templatesDir>${project.basedir}/dokka/templates</templatesDir>
                 <mergeImplicitExpectActualDeclarations>false</mergeImplicitExpectActualDeclarations>
+                <includeFonts>true</includeFonts>
             </org.jetbrains.dokka.base.DokkaBase>
         </pluginsConfiguration>
     </configuration>
@@ -126,7 +129,7 @@ Via [command line options](dokka-cli.md#run-with-command-line-options):
 ```Bash
 java -jar dokka-cli-%dokkaVersion%.jar \
      ...
-     -pluginsConfiguration "org.jetbrains.dokka.base.DokkaBase={\"customAssets\": [\"my-image.png\"], \"customStyleSheets\": [\"my-styles.css\"], \"footerMessage\": \"(c) 2022 MyOrg\", \"separateInheritedMembers\": false, \"templatesDir\": \"dokka/templates\", \"mergeImplicitExpectActualDeclarations\": false}
+     -pluginsConfiguration "org.jetbrains.dokka.base.DokkaBase={\"customAssets\": [\"my-image.png\"], \"customStyleSheets\": [\"my-styles.css\"], \"footerMessage\": \"(c) 2022 MyOrg\", \"separateInheritedMembers\": false, \"templatesDir\": \"dokka/templates\", \"mergeImplicitExpectActualDeclarations\": false, \"includeFonts\": true}
 "
 ```
 
@@ -139,7 +142,7 @@ Via [JSON configuration](dokka-cli.md#run-with-json-configuration):
     {
       "fqPluginName": "org.jetbrains.dokka.base.DokkaBase",
       "serializationFormat": "JSON",
-      "values": "{\"customAssets\": [\"my-image.png\"], \"customStyleSheets\": [\"my-styles.css\"], \"footerMessage\": \"(c) 2022 MyOrg\", \"separateInheritedMembers\": false, \"templatesDir\": \"dokka/templates\", \"mergeImplicitExpectActualDeclarations\": false}"
+      "values": "{\"customAssets\": [\"my-image.png\"], \"customStyleSheets\": [\"my-styles.css\"], \"footerMessage\": \"(c) 2022 MyOrg\", \"separateInheritedMembers\": false, \"templatesDir\": \"dokka/templates\", \"mergeImplicitExpectActualDeclarations\": false, \"includeFonts\": true}"
     }
   ]
 }
@@ -160,6 +163,7 @@ The table below contains all the possible configuration options and their purpos
 | `footerMessage`                         | The text displayed in the footer.                                                                                                                                                                                                                                                             |
 | `separateInheritedMembers`              | This is a boolean option. If set to `true`, Dokka renders properties/functions and inherited properties/inherited functions separately. This is disabled by default.                                                                                                                          |
 | `mergeImplicitExpectActualDeclarations` | This is a boolean option. If set to `true`, Dokka merges declarations that are not declared as [expect/actual](https://kotlinlang.org/docs/multiplatform-connect-to-apis.html), but have the same fully qualified name. This can be useful for legacy codebases. This is disabled by default. |
+| `includeFonts`                          | This is a boolean option. If set to `false`, Dokka doesn't include its fonts in the documentation, and browsers use system fonts instead. This makes the output smaller, which is useful for `javadoc.jar` files. This is enabled by default.                                                 |
 
 For more information about configuring Dokka plugins, see [Configuring Dokka plugins](dokka-plugins.md#configure-dokka-plugins).
 

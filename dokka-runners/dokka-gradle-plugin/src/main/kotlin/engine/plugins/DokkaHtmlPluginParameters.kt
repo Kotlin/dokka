@@ -105,6 +105,16 @@ constructor(
     abstract val homepageLink: Property<String>
 
     /**
+     * This is a boolean option. If set to `false`, Dokka doesn't include its fonts in the documentation,
+     * and browsers use system fonts instead. This makes the output smaller, which is useful for javadoc JARs.
+     *
+     * This is enabled by default.
+     */
+    @get:Input
+    @get:Optional
+    abstract val includeFonts: Property<Boolean>
+
+    /**
      * Path to the directory containing custom HTML templates.
      *
      * For more information, see [Templates](https://kotlinlang.org/docs/dokka-html.html#templates).
@@ -133,6 +143,7 @@ constructor(
                 templatesDir.orNull?.asFile?.canonicalFile?.invariantSeparatorsPath
             )
             putIfNotNull("homepageLink", homepageLink.orNull)
+            putIfNotNull("includeFonts", includeFonts.orNull)
         }.toString()
 
     companion object {
