@@ -3803,35 +3803,31 @@ small {
   font: 400 14px/20px Inter, system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, Noto Sans, sans-serif, BlinkMacSystemFont, Oxygen, Droid Sans, Helvetica Neue, Arial;
   font: var(--font-text-s);
 }
-/* inter-latin-400-normal */
 @font-face {
-  font-family: 'Inter';
-  font-style: normal;
   font-display: swap;
+  font-family: Inter;
+  font-style: normal;
   font-weight: 400;
-  src: url(fonts/inter-latin-400-normal.woff2) format('woff2'), url(fonts/inter-latin-400-normal.woff) format('woff');
+  src: url(fonts/inter-latin-400-normal.woff2) format("woff2");
 }
-/* inter-latin-600-normal */
 @font-face {
-  font-family: 'Inter';
-  font-style: normal;
   font-display: swap;
+  font-family: Inter;
+  font-style: normal;
   font-weight: 600;
-  src: url(fonts/inter-latin-600-normal.woff2) format('woff2'), url(fonts/inter-latin-600-normal.woff) format('woff');
+  src: url(fonts/inter-latin-600-normal.woff2) format("woff2");
 }
-/* jetbrains-mono-latin-400-normal */
 @font-face {
-  font-family: 'JetBrains Mono';
-  font-style: normal;
   font-display: swap;
+  font-family: JetBrains Mono;
+  font-style: normal;
   font-weight: 400;
-  src: url(fonts/jetbrains-mono-latin-400-normal.woff2) format('woff2'), url(fonts/jetbrains-mono-latin-400-normal.woff) format('woff');
+  src: url(fonts/jetbrains-mono-latin-400-normal.woff2) format("woff2");
 }
-/* jetbrains-mono-latin-600-normal */
 @font-face {
-  font-family: 'JetBrains Mono';
-  font-style: normal;
   font-display: swap;
+  font-family: JetBrains Mono;
+  font-style: normal;
   font-weight: 600;
-  src: url(fonts/jetbrains-mono-latin-600-normal.woff2) format('woff2'), url(fonts/jetbrains-mono-latin-600-normal.woff) format('woff');
+  src: url(fonts/jetbrains-mono-latin-600-normal.woff2) format("woff2");
 }

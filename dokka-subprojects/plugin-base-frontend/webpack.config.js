@@ -14,6 +14,9 @@ const pkgConfig = require('./package.json').config;
 
 const componentsPath = join(__dirname, pkgConfig.components);
 
+// By default, Babel compiles Ring UI to ES5 and adds polyfills for browsers without ES module support.
+ringUiWebpackConfig.loaders.babelLoader.options.targets = 'defaults and fully supports es6-module';
+
 const webpackConfig = (params, argv) => {
   const mode = argv.mode || 'development';
   const isAnalyze = argv.env && argv.env.analyze === 'true';

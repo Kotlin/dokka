@@ -16,7 +16,7 @@
     "build:ui-kit:watch": "webpack --config ./webpack.config-ui-kit.js --env watch=true --env minify=true",
     "build:ui-kit:minified": "webpack --config ./webpack.config-ui-kit.js --env minify=true",
     "build:ui-kit:unminified": "webpack --config ./webpack.config-ui-kit.js --env minify=false",
-    "build:search": "webpack --mode=production --devtool source-map",
+    "build:search": "webpack --mode=production",
     "build:analyze": "webpack --mode=production --devtool source-map --env analyze=true",
     "build:search:watch": "webpack --mode=development --watch",
     "lint": "eslint . && npm run stylelint",
