@@ -172,7 +172,7 @@ public open class JavadocPageCreator(context: DokkaContext) {
             },
             returnTagContent = returnToContentNodes(jvm),
             sinceTagContent = sinceToContentNodes(jvm),
-            extra = extra + indexesInDocumentation()
+            extra = extra + indexesInDocumentation() + JavadocThrowsExtra(throwsToJavadocTags(jvm))
         )
     }
 
@@ -257,5 +257,50 @@ public open class JavadocPageCreator(context: DokkaContext) {
 
     private fun Documentable.returnToContentNodes(sourceSet: DokkaSourceSet? = highestJvmSourceSet) =
         contentNodesFromType<Return>(sourceSet)
+
+    private fun Documentable.throwsToJavadocTags(sourceSet: DokkaSourceSet? = highestJvmSourceSet): List<JavadocTagWrapper> =
+        findAllNodesInDocumentation<Throws>(sourceSet).map { throws ->
+            val typeNode: ContentNode = throws.exceptionAddress?.let { address ->
+                ContentDRILink(
+                    children = listOf(
+                        ContentText(
+                            text = throws.name,
+                            dci = DCI(setOf(dri), JavadocContentKind.OverviewSummary),
+                            sourceSets = sourceSets.toDisplaySourceSets()
+                        )
+                    ),
+                    address = address,
+                    dci = DCI(setOf(dri), JavadocContentKind.OverviewSummary),
+                    sourceSets = sourceSets.toDisplaySourceSets()
+                )
+            } ?: ContentText(
+                text = throws.name,
+                dci = DCI(setOf(dri), JavadocContentKind.OverviewSummary),
+                sourceSets = sourceSets.toDisplaySourceSets()
+            )
+
+            val rawDescription = DocTagToContentConverter().buildContent(
+                throws.root,
+                DCI(setOf(dri), JavadocContentKind.OverviewSummary),
+                sourceSets.toSet()
+            )
+
+            JavadocTagWrapper(
+                name = throws.name,
+                type = typeNode,
+                description = rawDescription.stripLeadingParagraph(),
+                address = throws.exceptionAddress
+            )
+        }
+
+    private fun List<ContentNode>.stripLeadingParagraph(): List<ContentNode> {
+        val first = firstOrNull() as? ContentGroup ?: return this
+        val updatedFirst = when {
+            TextStyle.Paragraph in first.style -> first.copy(style = first.style - TextStyle.Paragraph)
+            first.style.isEmpty() -> first.copy(children = first.children.stripLeadingParagraph())
+            else -> return this
+        }
+        return listOf(updatedFirst) + drop(1)
+    }
 }
 
