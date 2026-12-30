@@ -8,16 +8,26 @@ import com.intellij.openapi.Disposable
 import com.intellij.openapi.util.Disposer
 import org.jetbrains.dokka.DokkaConfiguration
 import org.jetbrains.dokka.model.SourceSetDependent
+import org.jetbrains.dokka.plugability.ConfigurableBlock
+import org.jetbrains.dokka.plugability.configuration
 import org.jetbrains.dokka.plugability.DokkaContext
 import org.jetbrains.kotlin.analysis.api.projectStructure.KaSourceModule
 import org.jetbrains.kotlin.analysis.api.standalone.StandaloneAnalysisAPISession
 import java.io.Closeable
+
+internal data class SymbolsAnalysisConfiguration(
+    val contextSensitiveResolutionSourceSets: Set<String> = emptySet(),
+) : ConfigurableBlock
+
+private fun DokkaContext.contextSensitiveResolutionSourceSets() =
+    configuration<SymbolsAnalysisPlugin, SymbolsAnalysisConfiguration>(this)?.contextSensitiveResolutionSourceSets.orEmpty()
 
 internal fun SamplesKotlinAnalysis(
     sourceSets: List<DokkaConfiguration.DokkaSourceSet>,
     context: DokkaContext,
 ): KotlinAnalysis = createAnalysisSession(
     sourceSets = sourceSets,
+    contextSensitiveResolutionSourceSets = context.contextSensitiveResolutionSourceSets(),
     logger = context.logger,
     isSampleProject = true
 )
@@ -27,6 +37,7 @@ internal fun ProjectKotlinAnalysis(
     context: DokkaContext,
 ): KotlinAnalysis = createAnalysisSession(
     sourceSets = sourceSets,
+    contextSensitiveResolutionSourceSets = context.contextSensitiveResolutionSourceSets(),
     logger = context.logger
 )
 

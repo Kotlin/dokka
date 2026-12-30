@@ -128,6 +128,10 @@ abstract class KotlinAdapter @Inject constructor(
         register(details.name) dss@{
             suppress.convention(!details.isPublishedSourceSet())
             sourceRoots.from(details.sourceDirectories)
+            contextSensitiveResolution.convention(details.allAssociatedCompilations.map { associated ->
+                val targets = associated.filterNot { it.isMetadata }
+                targets.isNotEmpty() && targets.all { it.contextSensitiveResolution.get() }
+            })
             classpath.from(kssClasspath)
             analysisPlatform.convention(kssPlatform)
             dependentSourceSets.addAllLater(details.dependentSourceSetIds)
@@ -365,6 +369,8 @@ private data class KotlinCompilationDetails(
     /** [KotlinCompilation.kotlinSourceSets] → [KotlinSourceSet.dependsOn] names. */
     val dependentSourceSetNames: Set<String>,
 
+    val contextSensitiveResolution: Provider<Boolean>,
+
     val compilationClasspath: FileCollection,
 
     /** [KotlinCompilation.defaultSourceSet] name. */
@@ -454,6 +460,9 @@ private class KotlinCompilationDetailsBuilder(
             allSourceSetNames = allSourceSetNames.toSet(),
             publishedCompilation = compilation.isPublished(),
             dependentSourceSetNames = dependentSourceSetNames.toSet(),
+            contextSensitiveResolution = compilation.compileTaskProvider.map { task ->
+                "-Xcontext-sensitive-resolution" in task.compilerOptions.freeCompilerArgs.get()
+            },
             compilationClasspath = compilationClasspath,
             defaultSourceSetName = compilation.defaultSourceSet.name,
             isMetadata = target is KotlinMetadataTarget,
