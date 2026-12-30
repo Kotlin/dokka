@@ -249,6 +249,8 @@ public open class CommonmarkRenderer(
             append(textNode.text.trim().htmlEscape())
             append(decorators.reversed())
             append(textNode.text.takeLastWhile { it == ' ' })
+        } else if (textNode.text.isNotEmpty()) {
+            append(" ")
         }
     }
 

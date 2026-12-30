@@ -225,6 +225,33 @@ class SimpleElementsTest : GfmRenderingOnlyTestBase() {
     }
 
     @Test
+    fun `non-breaking space between annotation and parameter name`() {
+        val page = testPage {
+            text("@")
+            link("NonNull", "https://example.com/NonNull")
+            text(Typography.nbsp.toString())
+            text("longitude: Double")
+        }
+        val expect =
+            "//[testPage](test-page.md)\n\n@[NonNull](https://example.com/NonNull) longitude: Double"
+        CommonmarkRenderer(context).render(page)
+        assertEquals(expect, renderedContent)
+    }
+
+    @Test
+    fun `space between two links`() {
+        val page = testPage {
+            link("First", "https://example.com/first")
+            text(" ")
+            link("Second", "https://example.com/second")
+        }
+        val expect =
+            "//[testPage](test-page.md)\n\n[First](https://example.com/first) [Second](https://example.com/second)"
+        CommonmarkRenderer(context).render(page)
+        assertEquals(expect, renderedContent)
+    }
+
+    @Test
     fun `unordered list with two items`() {
         val page = testPage {
             unorderedList {
