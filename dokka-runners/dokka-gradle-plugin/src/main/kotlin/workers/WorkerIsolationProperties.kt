@@ -7,6 +7,7 @@ import org.gradle.api.provider.ListProperty
 import org.gradle.api.provider.MapProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.tasks.Input
+import org.gradle.api.tasks.Internal
 import org.gradle.api.tasks.Optional
 import org.gradle.process.JavaForkOptions
 import org.gradle.workers.WorkerExecutor
@@ -56,13 +57,11 @@ sealed class WorkerIsolation {
         abstract val enableAssertions: Property<Boolean>
 
         /** @see JavaForkOptions.setMinHeapSize */
-        @get:Input
-        @get:Optional
+        @get:Internal // only tunes the worker JVM, does not affect the output
         abstract val minHeapSize: Property<String>
 
         /** @see JavaForkOptions.setMaxHeapSize */
-        @get:Input
-        @get:Optional
+        @get:Internal // only tunes the worker JVM, does not affect the output
         abstract val maxHeapSize: Property<String>
 
         /** @see JavaForkOptions.setJvmArgs */
