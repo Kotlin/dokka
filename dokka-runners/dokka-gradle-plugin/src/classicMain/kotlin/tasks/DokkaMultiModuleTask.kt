@@ -19,13 +19,13 @@ import java.io.File
 
 @Suppress("unused") // Shall provide source compatibility if possible
 @Deprecated("Use 'DokkaMultiModuleTask' instead", ReplaceWith("DokkaMultiModuleTask"), DeprecationLevel.ERROR)
-typealias DokkaMultimoduleTask = @Suppress("DEPRECATION") DokkaMultiModuleTask
+typealias DokkaMultimoduleTask = @Suppress("DEPRECATION_ERROR") DokkaMultiModuleTask
 
 private typealias TaskPath = String
 
 @CacheableTask
-@Deprecated(DOKKA_V1_DEPRECATION_MESSAGE)
-abstract class DokkaMultiModuleTask : @Suppress("DEPRECATION") AbstractDokkaParentTask() {
+@Deprecated(DOKKA_V1_DEPRECATION_MESSAGE, level = DeprecationLevel.ERROR)
+abstract class DokkaMultiModuleTask : @Suppress("DEPRECATION_ERROR") AbstractDokkaParentTask() {
 
     /**
      * List of Markdown files that contain
@@ -59,9 +59,9 @@ abstract class DokkaMultiModuleTask : @Suppress("DEPRECATION") AbstractDokkaPare
     abstract val includes: ConfigurableFileCollection
 
     @Internal
-    val fileLayout: Property<@Suppress("DEPRECATION") DokkaMultiModuleFileLayout> =
-        project.objects.property<@Suppress("DEPRECATION") DokkaMultiModuleFileLayout>()
-            .convention(@Suppress("DEPRECATION") DokkaMultiModuleFileLayout.CompactInParent)
+    val fileLayout: Property<@Suppress("DEPRECATION_ERROR") DokkaMultiModuleFileLayout> =
+        project.objects.property<@Suppress("DEPRECATION_ERROR") DokkaMultiModuleFileLayout>()
+            .convention(@Suppress("DEPRECATION_ERROR") DokkaMultiModuleFileLayout.CompactInParent)
 
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.RELATIVE)
@@ -74,7 +74,7 @@ abstract class DokkaMultiModuleTask : @Suppress("DEPRECATION") AbstractDokkaPare
 
     @get:Input
     internal val childDokkaTaskIncludes: Map<TaskPath, Set<File>>
-        get() = childDokkaTasks.filterIsInstance<@Suppress("DEPRECATION") DokkaTaskPartial>().associate { task ->
+        get() = childDokkaTasks.filterIsInstance<@Suppress("DEPRECATION_ERROR") DokkaTaskPartial>().associate { task ->
             task.path to task.dokkaSourceSets.flatMap { it.includes }.toSet()
         }
 

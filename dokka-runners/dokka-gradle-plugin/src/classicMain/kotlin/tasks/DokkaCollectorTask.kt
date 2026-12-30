@@ -10,8 +10,8 @@ import org.gradle.api.tasks.CacheableTask
 import org.jetbrains.dokka.DokkaConfigurationImpl
 
 @CacheableTask
-@Deprecated(DOKKA_V1_DEPRECATION_MESSAGE)
-abstract class DokkaCollectorTask : @Suppress("DEPRECATION") AbstractDokkaParentTask() {
+@Deprecated(DOKKA_V1_DEPRECATION_MESSAGE, level = DeprecationLevel.ERROR)
+abstract class DokkaCollectorTask : @Suppress("DEPRECATION_ERROR") AbstractDokkaParentTask() {
 
     override fun generateDocumentation() {
         checkChildDokkaTasksIsNotEmpty()

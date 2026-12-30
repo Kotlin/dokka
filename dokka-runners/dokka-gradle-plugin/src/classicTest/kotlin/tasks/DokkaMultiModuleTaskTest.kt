@@ -28,9 +28,9 @@ class DokkaMultiModuleTaskTest {
         .build()
         .enableV1Plugin()
 
-    private val childDokkaTask = childProject.tasks.create<DokkaTaskPartial>("childDokkaTask")
+    private val childDokkaTask = childProject.tasks.create<@Suppress("DEPRECATION_ERROR") DokkaTaskPartial>("childDokkaTask")
 
-    private val multiModuleTask = rootProject.tasks.create<DokkaMultiModuleTask>("multiModuleTask").apply {
+    private val multiModuleTask = rootProject.tasks.create<@Suppress("DEPRECATION_ERROR") DokkaMultiModuleTask>("multiModuleTask").apply {
         addChildTask(childDokkaTask)
     }
 
@@ -38,7 +38,7 @@ class DokkaMultiModuleTaskTest {
         rootProject.plugins.apply("org.jetbrains.dokka")
         childProject.plugins.apply("org.jetbrains.dokka")
         rootProject.allprojects_ {
-            tasks.withType<AbstractDokkaTask>().configureEach_ {
+            tasks.withType<@Suppress("DEPRECATION_ERROR") AbstractDokkaTask>().configureEach_ {
                 plugins.withDependencies_ { clear() }
             }
         }
@@ -141,13 +141,13 @@ class DokkaMultiModuleTaskTest {
         val dependency = dependenciesInitial.single()
 
         assertTrue(
-            dependency is DokkaTaskPartial,
-            "Expected dependency to be of Type ${DokkaTaskPartial::class.simpleName}"
+            dependency is @Suppress("DEPRECATION_ERROR") DokkaTaskPartial,
+            "Expected dependency to be of Type ${@Suppress("DEPRECATION_ERROR") DokkaTaskPartial::class.simpleName}"
         )
         assertEquals(childProject, dependency.project, "Expected dependency from child project")
 
 
-        val customDokkaTask = childProject.tasks.create<DokkaTask>("customDokkaTask")
+        val customDokkaTask = childProject.tasks.create<@Suppress("DEPRECATION_ERROR") DokkaTask>("customDokkaTask")
 
         multiModuleTask.addSubprojectChildTasks("customDokkaTask")
         val dependenciesAfter = multiModuleTask.taskDependencies.getDependencies(multiModuleTask).toSet()
@@ -161,7 +161,7 @@ class DokkaMultiModuleTaskTest {
     fun `multimodule task with no child tasks throws DokkaException`() {
         val project = ProjectBuilder.builder().build()
             .enableV1Plugin()
-        val multimodule = project.tasks.create<DokkaMultiModuleTask>("multimodule")
+        val multimodule = project.tasks.create<@Suppress("DEPRECATION_ERROR") DokkaMultiModuleTask>("multimodule")
         project.configurations.configureEach_ { withDependencies_ { clear() } }
         assertFailsWith<DokkaException> { multimodule.generateDocumentation() }
     }
@@ -182,7 +182,7 @@ class DokkaMultiModuleTaskTest {
         }
 
         val secondChildDokkaTaskInclude = childProject.file("include4")
-        val secondChildDokkaTask = childProject.tasks.create<DokkaTaskPartial>("secondChildDokkaTask") {
+        val secondChildDokkaTask = childProject.tasks.create<@Suppress("DEPRECATION_ERROR") DokkaTaskPartial>("secondChildDokkaTask") {
             dokkaSourceSets.create_("main") {
                 includes.from(secondChildDokkaTaskInclude)
             }
@@ -211,8 +211,8 @@ class DokkaMultiModuleTaskTest {
             .enableV1Plugin()
         child.plugins.apply("org.jetbrains.dokka")
 
-        val parentTask = parent.tasks.create<DokkaMultiModuleTask>("parent")
-        val childTask = child.tasks.create<DokkaTask>("child")
+        val parentTask = parent.tasks.create<@Suppress("DEPRECATION_ERROR") DokkaMultiModuleTask>("parent")
+        val childTask = child.tasks.create<@Suppress("DEPRECATION_ERROR") DokkaTask>("child")
 
         parentTask.addChildTask(childTask)
         childTask.outputDirectory.set(child.file("custom/output"))
@@ -231,12 +231,12 @@ class DokkaMultiModuleTaskTest {
         val child = ProjectBuilder.builder().withName("child").withParent(parent).build()
             .enableV1Plugin()
 
-        val parentTask = parent.tasks.create<DokkaMultiModuleTask>("parent")
-        val childTask = child.tasks.create<DokkaTask>("child")
+        val parentTask = parent.tasks.create<@Suppress("DEPRECATION_ERROR") DokkaMultiModuleTask>("parent")
+        val childTask = child.tasks.create<@Suppress("DEPRECATION_ERROR") DokkaTask>("child")
 
         parentTask.addChildTask(childTask)
 
-        parentTask.fileLayout.set(DokkaMultiModuleFileLayout { taskParent, taskChild ->
+        parentTask.fileLayout.set(@Suppress("DEPRECATION_ERROR") DokkaMultiModuleFileLayout { taskParent, taskChild ->
             taskParent.project.layout.buildDirectory.dir(taskChild.name)
         })
 

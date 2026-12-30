@@ -18,8 +18,8 @@ import org.jetbrains.dokka.toPrettyJsonString
  * Better alternative should be introduced as part of [#2873](https://github.com/Kotlin/dokka/issues/2873).
  */
 @InternalDokkaApi
-@Deprecated(DOKKA_V1_DEPRECATION_MESSAGE)
-fun @Suppress("DEPRECATION") org.jetbrains.dokka.gradle.AbstractDokkaTask.buildJsonConfiguration(prettyPrint: Boolean = true): String {
+@Deprecated(DOKKA_V1_DEPRECATION_MESSAGE, level = DeprecationLevel.ERROR)
+fun @Suppress("DEPRECATION_ERROR") org.jetbrains.dokka.gradle.AbstractDokkaTask.buildJsonConfiguration(prettyPrint: Boolean = true): String {
     val configuration = this.buildDokkaConfiguration()
     return if (prettyPrint) {
         configuration.toPrettyJsonString()

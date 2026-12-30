@@ -32,7 +32,7 @@ class DokkaV1TaskDisabledTest : FunSpec({
                         shouldHaveRunTask(":subproject-one:dokkaHtml", FAILED)
                         output shouldContain /* language=text */ """
                             |> Cannot run Dokka V1 tasks when V2 mode is enabled.
-                            |  Dokka Gradle plugin V1 mode is deprecated, and scheduled to be removed in Dokka v2.2.0.
+                            |  Dokka Gradle plugin V1 mode is deprecated, and scheduled to be removed in Dokka v2.5.0.
                             |  To finish migrating to V2 mode, please check the migration guide https://kotl.in/dokka-gradle-migration
                             |  Suggestion: Use `dokkaGenerate` or `dokkaGenerateHtml` tasks instead.
                             """.trimMargin()
@@ -45,7 +45,7 @@ class DokkaV1TaskDisabledTest : FunSpec({
                         shouldHaveRunTask(":subproject-one:dokkaJavadoc", FAILED)
                         output shouldContain /* language=text */ """
                             |> Cannot run Dokka V1 tasks when V2 mode is enabled.
-                            |  Dokka Gradle plugin V1 mode is deprecated, and scheduled to be removed in Dokka v2.2.0.
+                            |  Dokka Gradle plugin V1 mode is deprecated, and scheduled to be removed in Dokka v2.5.0.
                             |  To finish migrating to V2 mode, please check the migration guide https://kotl.in/dokka-gradle-migration
                             |  Suggestion: Use `dokkaGenerate` or `dokkaGenerateJavadoc` tasks instead.
                             """.trimMargin()
@@ -58,7 +58,7 @@ class DokkaV1TaskDisabledTest : FunSpec({
                         shouldHaveRunTask(":subproject-one:dokkaGfm", FAILED)
                         output shouldContain /* language=text */ """
                             |> Cannot run Dokka V1 tasks when V2 mode is enabled.
-                            |  Dokka Gradle plugin V1 mode is deprecated, and scheduled to be removed in Dokka v2.2.0.
+                            |  Dokka Gradle plugin V1 mode is deprecated, and scheduled to be removed in Dokka v2.5.0.
                             |  To finish migrating to V2 mode, please check the migration guide https://kotl.in/dokka-gradle-migration
                             """.trimMargin()
                     }
@@ -70,7 +70,7 @@ class DokkaV1TaskDisabledTest : FunSpec({
                         shouldHaveRunTask(":subproject-one:dokkaJekyll", FAILED)
                         output shouldContain /* language=text */ """
                             |> Cannot run Dokka V1 tasks when V2 mode is enabled.
-                            |  Dokka Gradle plugin V1 mode is deprecated, and scheduled to be removed in Dokka v2.2.0.
+                            |  Dokka Gradle plugin V1 mode is deprecated, and scheduled to be removed in Dokka v2.5.0.
                             |  To finish migrating to V2 mode, please check the migration guide https://kotl.in/dokka-gradle-migration
                             """.trimMargin()
                     }

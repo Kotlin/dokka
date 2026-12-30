@@ -14,19 +14,19 @@ import org.gradle.kotlin.dsl.container
 import org.gradle.work.DisableCachingByDefault
 
 @DisableCachingByDefault(because = "Abstract super-class, not to be instantiated directly")
-@Deprecated(DOKKA_V1_DEPRECATION_MESSAGE)
-abstract class AbstractDokkaLeafTask : @Suppress("DEPRECATION") AbstractDokkaTask() {
+@Deprecated(DOKKA_V1_DEPRECATION_MESSAGE, level = DeprecationLevel.ERROR)
+abstract class AbstractDokkaLeafTask : @Suppress("DEPRECATION_ERROR") AbstractDokkaTask() {
 
     @get:Internal
-    val dokkaSourceSets: NamedDomainObjectContainer<@Suppress("DEPRECATION") GradleDokkaSourceSetBuilder> =
+    val dokkaSourceSets: NamedDomainObjectContainer<@Suppress("DEPRECATION_ERROR") GradleDokkaSourceSetBuilder> =
         project.container(
-            @Suppress("DEPRECATION") GradleDokkaSourceSetBuilder::class,
-            @Suppress("DEPRECATION") gradleDokkaSourceSetBuilderFactory(),
+            @Suppress("DEPRECATION_ERROR") GradleDokkaSourceSetBuilder::class,
+            @Suppress("DEPRECATION_ERROR") gradleDokkaSourceSetBuilderFactory(),
         ).also { container ->
             DslObject(this).extensions.add("dokkaSourceSets", container)
             project.kotlinOrNull?.sourceSets?.all sourceSet@{
                 container.register(name) {
-                    @Suppress("DEPRECATION")
+                    @Suppress("DEPRECATION_ERROR")
                     configureWithKotlinSourceSet(this@sourceSet)
                 }
             }
@@ -38,7 +38,7 @@ abstract class AbstractDokkaLeafTask : @Suppress("DEPRECATION") AbstractDokkaTas
      * as task dependency graph.
      */
     @get:Nested
-    protected val unsuppressedSourceSets: List<@Suppress("DEPRECATION") GradleDokkaSourceSetBuilder>
+    protected val unsuppressedSourceSets: List<@Suppress("DEPRECATION_ERROR") GradleDokkaSourceSetBuilder>
         get() = dokkaSourceSets
             .toList()
             .also(::checkSourceSetDependencies)

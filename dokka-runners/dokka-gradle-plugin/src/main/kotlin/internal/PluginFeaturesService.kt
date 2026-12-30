@@ -160,7 +160,7 @@ constructor(
             logger.lifecycle(
                 """
                 |
-                |Dokka Gradle plugin V1 is deprecated, and will be removed in Dokka version 2.2.0
+                |Dokka Gradle plugin V1 is deprecated, and will be removed in Dokka version 2.5.0
                 |Please migrate to Dokka Gradle plugin V2. This will require updating your project.
                 |$`To learn about migrating read the migration guide`
                 |
