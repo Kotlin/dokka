@@ -96,9 +96,7 @@ abstract class JavaAdapter @Inject constructor(
             suppress.convention(!src.isPublished() or isConflictingPluginPresent)
             sourceRoots.from(src.java)
             analysisPlatform.convention(KotlinPlatform.JVM)
-
-            classpath.from(providers.provider { src.compileClasspath })
-            classpath.builtBy(src.compileJavaTaskName)
+            classpath.from({ src.compileClasspath })
         }
     }
 
