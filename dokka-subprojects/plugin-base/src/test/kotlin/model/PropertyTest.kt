@@ -564,4 +564,26 @@ class PropertyTest : AbstractModelTest("/src/main/kotlin/property/Test.kt", "pro
             }
         }
     }
+
+    @Test
+    fun `properties initialized with collection literals`() {
+        inlineModelTest(
+            """
+            |class Counters {
+            |    var a: Int = 0
+            |    var b: Int = 0
+            |    val properties = [::a, ::b]
+            |}
+            |
+            |val exceptionTypes = [IllegalStateException::class.java, IllegalArgumentException::class.java]
+            """
+        ) {
+            with((this / "property" / "Counters" / "properties").cast<DProperty>()) {
+                type.name equals "List"
+            }
+            with((this / "property" / "exceptionTypes").cast<DProperty>()) {
+                type.name equals "List"
+            }
+        }
+    }
 }
