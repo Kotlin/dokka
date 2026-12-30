@@ -17,13 +17,18 @@ fun Project.enableV1Plugin(
     return this
 }
 
+/**
+ * Enable DGPv2.
+ *
+ * DGPv2 is enabled by default, so the plugin mode flag is only set when [v2MigrationHelpers] are enabled.
+ */
 fun Project.enableV2Plugin(
-    v2MigrationHelpers: Boolean = true,
-    noWarn: Boolean = true
+    v2MigrationHelpers: Boolean = false,
 ): Project {
-    writeGradleProperties(project) {
-        dokka.pluginMode = if (v2MigrationHelpers) "V2EnabledWithHelpers" else "V2Enabled"
-        dokka.pluginModeNoWarn = noWarn
+    if (v2MigrationHelpers) {
+        writeGradleProperties(project) {
+            dokka.pluginMode = "V2EnabledWithHelpers"
+        }
     }
     return this
 }
