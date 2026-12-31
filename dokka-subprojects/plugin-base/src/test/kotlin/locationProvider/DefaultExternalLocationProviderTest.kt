@@ -7,6 +7,7 @@ package locationProvider
 import org.jetbrains.dokka.base.resolvers.external.DefaultExternalLocationProvider
 import org.jetbrains.dokka.base.resolvers.shared.ExternalDocumentation
 import org.jetbrains.dokka.base.resolvers.shared.PackageList
+import org.jetbrains.dokka.base.resolvers.shared.RecognizedLinkFormat
 import org.jetbrains.dokka.base.testApi.testRunner.BaseAbstractTest
 import org.jetbrains.dokka.links.Callable
 import org.jetbrains.dokka.links.DRI
@@ -103,5 +104,30 @@ class DefaultExternalLocationProviderTest : BaseAbstractTest() {
         )
 
         assertEquals(null, locationProvider.resolve(dri))
+    }
+
+    @Test
+    fun `package name with capital letters`() {
+        val packageList = PackageList(
+            linkFormat = RecognizedLinkFormat.DokkaHtml,
+            modules = mapOf(PackageList.SINGLE_MODULE_NAME to setOf("org.example.myProject")),
+            locations = emptyMap(),
+            url = URL("https://example.com/package-list")
+        )
+        val locationProvider = DefaultExternalLocationProvider(
+            ExternalDocumentation(URL("https://example.com"), packageList),
+            ".html",
+            DokkaContext.create(configuration, logger, emptyList())
+        )
+
+        assertEquals(
+            "https://example.com/org.example.myProject/-my-class/index.html",
+            locationProvider.resolve(DRI("org.example.myProject", "MyClass"))
+        )
+        val member = DRI("org.example.myProject", "MyClass.Nested", Callable("doWork", null, emptyList()))
+        assertEquals(
+            "https://example.com/org.example.myProject/-my-class/-nested/do-work.html",
+            locationProvider.resolve(member)
+        )
     }
 }

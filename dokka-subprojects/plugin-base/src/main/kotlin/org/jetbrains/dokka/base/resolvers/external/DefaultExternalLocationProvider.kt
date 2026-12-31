@@ -39,8 +39,9 @@ public open class DefaultExternalLocationProvider(
         val classNamesChecked = classNames ?: return callable?.let {
             "$docWithModule${packageName ?: ""}/${identifierToFilename(it.name)}$extension"
         } ?: "$docWithModule${packageName ?: ""}/index$extension"
-        val classLink = (listOfNotNull(packageName) + classNamesChecked.split('.'))
-            .joinToString("/", transform = ::identifierToFilename)
+        // Like DokkaLocationProvider, keep the package name as it is and convert only the class names
+        val classLink = (listOfNotNull(packageName) + classNamesChecked.split('.').map(::identifierToFilename))
+            .joinToString("/")
 
         val fileName = callable?.let { identifierToFilename(it.name) } ?: "index"
         return "$docWithModule$classLink/$fileName$extension"
