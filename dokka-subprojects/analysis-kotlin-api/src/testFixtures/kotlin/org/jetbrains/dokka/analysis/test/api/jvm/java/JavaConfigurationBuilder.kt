@@ -1,5 +1,5 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 package org.jetbrains.dokka.analysis.test.api.jvm.java
@@ -48,7 +48,8 @@ class JavaTestSourceSetBuilder : BaseTestDokkaSourceSetBuilder() {
     override fun build(): TestDokkaSourceSet {
         return TestDokkaSourceSet(
             analysisPlatform = Platform.jvm,
-            sourceSetID = DokkaSourceSetID(scopeId = "project", sourceSetName = "java"),
+            displayName = "JavaJvmSourceSet",
+            sourceSetID = JavaTestProject.DEFAULT_SOURCE_SET_ID,
             dependentSourceSets = setOf(),
             sourceRoots = additionalSourceRoots + setOf(JavaTestProject.DEFAULT_SOURCE_ROOT),
             classpath = additionalClasspath, // TODO [beresnev] is kotlin jvm stdlib needed here?

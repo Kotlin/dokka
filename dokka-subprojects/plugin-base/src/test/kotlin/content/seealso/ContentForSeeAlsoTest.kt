@@ -1,5 +1,5 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 package content.seealso
@@ -150,7 +150,6 @@ class ContentForSeeAlsoTest : BaseAbstractTest() {
         ) {
             pagesTransformationStage = { module ->
                 val page = module.findTestType("test", "Foo")
-                println(page.content)
                 page.content.assertNode {
                     group {
                         header(1) { +"Foo" }
@@ -176,49 +175,6 @@ class ContentForSeeAlsoTest : BaseAbstractTest() {
         }
     }
 
-    @OnlyDescriptors("No link for `abc` in K1")
-    @Test
-    fun `undocumented seealso with reference to parameter for class`() {
-        testInline(
-            """
-            |/src/main/kotlin/test/source.kt
-            |package test
-            | /**
-            |  * @see abc
-            |  */
-            |class Foo(abc: String)
-        """.trimIndent(), testConfiguration
-        ) {
-            pagesTransformationStage = { module ->
-                val page = module.findTestType("test", "Foo")
-                println(page.content)
-                page.content.assertNode {
-                    group {
-                        header(1) { +"Foo" }
-                        platformHinted {
-                            classSignature(
-                                emptyMap(),
-                                "",
-                                "",
-                                emptySet(),
-                                "Foo",
-                                "abc" to ParamAttributes(emptyMap(), emptySet(), "String")
-                            )
-                            header(4) { +"See also" }
-                            table {
-                                group {
-                                    +"abc"  // link { +"abc" }
-                                }
-                            }
-                        }
-                    }
-                    skipAllNotMatching()
-                }
-            }
-        }
-    }
-
-    @OnlyDescriptors("issue #3179")
     @Test
     fun `undocumented seealso with reference to property for class`() {
         testInline(
@@ -233,7 +189,6 @@ class ContentForSeeAlsoTest : BaseAbstractTest() {
         ) {
             pagesTransformationStage = { module ->
                 val page = module.findTestType("test", "Foo")
-                println(page.content)
                 page.content.assertNode {
                     group {
                         header(1) { +"Foo" }
@@ -249,7 +204,7 @@ class ContentForSeeAlsoTest : BaseAbstractTest() {
                             header(4) { +"See also" }
                             table {
                                 group {
-                                    link { +"Foo.abc" }
+                                    link { +"abc" }
                                 }
                             }
                         }
@@ -312,7 +267,6 @@ class ContentForSeeAlsoTest : BaseAbstractTest() {
         }
     }
 
-    @OnlyDescriptors("issue #3179")
     @Test
     fun `documented seealso with reference to property for class`() {
         testInline(
@@ -327,7 +281,6 @@ class ContentForSeeAlsoTest : BaseAbstractTest() {
         ) {
             pagesTransformationStage = { module ->
                 val page = module.findTestType("test", "Foo")
-                println(page.content)
                 page.content.assertNode {
                     group {
                         header(1) { +"Foo" }
@@ -343,7 +296,7 @@ class ContentForSeeAlsoTest : BaseAbstractTest() {
                             header(4) { +"See also" }
                             table {
                                 group {
-                                    link { +"Foo.abc" }
+                                    link { +"abc" }
                                     group {
                                         group { +"Comment to abc" }
                                     }
@@ -739,13 +692,13 @@ class ContentForSeeAlsoTest : BaseAbstractTest() {
                                 header(4) { +"See also" }
                                 table {
                                     group {
-                                        link { +"CollectionExtensions.property" }
+                                        link { +"property" }
                                         group {
                                             group { +"static property" }
                                         }
                                     }
                                     group {
-                                        link { +"CollectionExtensions.emptyList" }
+                                        link { +"emptyList" }
                                         group {
                                             group { +"static emptyList" }
                                         }
@@ -760,7 +713,77 @@ class ContentForSeeAlsoTest : BaseAbstractTest() {
     }
 
     @Test
-    fun `multiplatform class with seealso in few platforms`() {
+    fun `inherited declaration in @see block`() {
+        testInline(
+            """
+            |/src/main/kotlin/com/example/foo.kt
+            |package com.example
+            |import com.example.O.property
+            |object O {
+            |    val property = ""
+            |}
+            |open class Bar { fun foo() {} }
+            |class Foo : Bar()
+            |/**
+            | * link to [Foo.foo]
+            | * link to [property]
+            | *
+            | * @see [Foo.foo]
+            | * @see [property]
+            | */
+            |fun usage() {}
+            """.trimIndent(),
+            testConfiguration
+        ) {
+            pagesTransformationStage = { module ->
+                val page = module.findTestType("com.example", "usage")
+
+                page.content.assertNode {
+                    group {
+                        header(1) { +"usage" }
+                    }
+                    divergentGroup {
+                        divergentInstance {
+                            divergent {
+                                bareSignature(
+                                    annotations = emptyMap(),
+                                    visibility = "",
+                                    modifier = "",
+                                    keywords = emptySet(),
+                                    name = "usage",
+                                    returnType = null,
+                                )
+                            }
+                            after {
+                                group {
+                                    group {
+                                        group {
+                                            +"link to "
+                                            link { +"Foo.foo" }
+                                            +" link to "
+                                            link { +"property" }
+                                        }
+                                    }
+                                }
+                                header(4) { +"See also" }
+                                table {
+                                    group {
+                                        link { +"Foo.foo" }
+                                    }
+                                    group {
+                                        link { +"property" }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `multiplatform class with seealso in few platforms K2`() {
         testInline(
             """
                 |/src/commonMain/kotlin/pageMerger/Test.kt
@@ -816,7 +839,7 @@ class ContentForSeeAlsoTest : BaseAbstractTest() {
                             header(4) {
                                 +"See also"
                                 check {
-                                    assertEquals(2, sourceSets.size)
+                                    assertEquals(3, sourceSets.size)
                                 }
                             }
                             table {
@@ -824,6 +847,12 @@ class ContentForSeeAlsoTest : BaseAbstractTest() {
                                     link { +"Unit" }
                                     check {
                                         sourceSets.assertSourceSet("common")
+                                    }
+                                }
+                                group {
+                                    link { +"Unit" }
+                                    check {
+                                        sourceSets.assertSourceSet("linuxX64")
                                     }
                                 }
                                 group {
@@ -848,7 +877,7 @@ class ContentForSeeAlsoTest : BaseAbstractTest() {
                                 }
 
                                 check {
-                                    assertEquals(2, sourceSets.size)
+                                    assertEquals(3, sourceSets.size)
                                 }
                             }
                         }
@@ -858,6 +887,7 @@ class ContentForSeeAlsoTest : BaseAbstractTest() {
             }
         }
     }
+
 }
 
 private fun Set<DisplaySourceSet>.assertSourceSet(expectedName: String) {

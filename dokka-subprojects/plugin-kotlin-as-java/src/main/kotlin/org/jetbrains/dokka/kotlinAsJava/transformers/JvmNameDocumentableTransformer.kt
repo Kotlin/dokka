@@ -1,5 +1,5 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 package org.jetbrains.dokka.kotlinAsJava.transformers
@@ -67,6 +67,7 @@ public class JvmNameDocumentableTransformer : DocumentableTransformer {
                     functions = functions.map { transform(it, context) },
                     properties = properties.map { transform(it, context) },
                     classlikes = classlikes.map { transform(it, context) },
+                    typealiases = typealiases.map { transform(it, context) },
                 )
                 is DAnnotation -> copy(
                     functions = functions.map { transform(it, context) },
@@ -77,16 +78,19 @@ public class JvmNameDocumentableTransformer : DocumentableTransformer {
                     functions = functions.map { transform(it, context) },
                     properties = properties.map { transform(it, context) },
                     classlikes = classlikes.map { transform(it, context) },
+                    typealiases = typealiases.map { transform(it, context) },
                 )
                 is DEnum -> copy(
                     functions = functions.map { transform(it, context) },
                     properties = properties.map { transform(it, context) },
                     classlikes = classlikes.map { transform(it, context) },
+                    typealiases = typealiases.map { transform(it, context) },
                 )
                 is DInterface -> copy(
                     functions = functions.map { transform(it, context) },
                     properties = properties.map { transform(it, context) },
                     classlikes = classlikes.map { transform(it, context) },
+                    typealiases = typealiases.map { transform(it, context) },
                 )
             }
         }

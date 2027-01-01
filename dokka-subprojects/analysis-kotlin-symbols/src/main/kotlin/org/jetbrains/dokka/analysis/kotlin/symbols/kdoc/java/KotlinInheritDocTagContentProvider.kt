@@ -1,5 +1,5 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 package org.jetbrains.dokka.analysis.kotlin.symbols.kdoc.java
@@ -30,6 +30,8 @@ internal class KotlinInheritDocTagContentProvider(
             parseWithChildren = false
         )
         val id = docTagParserContext.store(inheritedDocNode)
-        return """<inheritdoc id="$id"/>"""
+        // not a "self-closing" tag, as it's a custom HTML tag which is then replaced during Javadoc HTML parsing
+        // see https://github.com/jhy/jsoup/issues/2300
+        return """<inheritdoc id="$id"></inheritdoc>"""
     }
 }

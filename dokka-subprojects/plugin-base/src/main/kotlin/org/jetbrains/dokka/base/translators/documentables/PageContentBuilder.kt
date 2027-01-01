@@ -1,5 +1,5 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 package org.jetbrains.dokka.base.translators.documentables
@@ -271,7 +271,7 @@ public open class PageContentBuilder(
 
             if (renderWhenEmpty || groupedElements.any()) {
                 group(extra = extra) {
-                    header(level, name, kind = kind) { }
+                    header(level, name, kind = kind, styles = setOf(ContentStyle.TableHeader)) { }
                     contents += ContentTable(
                         header = headers,
                         children = groupedElements

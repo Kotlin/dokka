@@ -1,5 +1,5 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 package renderers.html
@@ -9,6 +9,7 @@ import org.jetbrains.dokka.base.testApi.testRunner.BaseAbstractTest
 import org.jsoup.nodes.Element
 import utils.TestOutputWriterPlugin
 import utils.navigationHtml
+import utils.withAllTypesPage
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -44,7 +45,7 @@ class NavigationTest : BaseAbstractTest() {
             pluginOverrides = listOf(writerPlugin)
         ) {
             renderingStage = { _, _ ->
-                val content = writerPlugin.writer.navigationHtml().select("div.sideMenuPart")
+                val content = writerPlugin.writer.navigationHtml().select(".toc--part")
                 assertEquals(6, content.size)
 
                 // Navigation menu should be the following:
@@ -99,6 +100,50 @@ class NavigationTest : BaseAbstractTest() {
     }
 
     @Test
+    fun `all types page should be in the end`() = withAllTypesPage{
+        val writerPlugin = TestOutputWriterPlugin()
+        testInline(
+            """
+            |/src/main/kotlin/com/example/Sequences.kt
+            |package com.example
+            |interface Sequence<T>
+            """.trimMargin(),
+            configuration,
+            pluginOverrides = listOf(writerPlugin)
+        ) {
+            renderingStage = { _, _ ->
+                val content = writerPlugin.writer.navigationHtml().select(".toc--part")
+                assertEquals(4, content.size)
+
+                content[0].assertNavigationLink(
+                    id = "root-nav-submenu",
+                    text = "root",
+                    address = "index.html",
+                )
+
+                content[1].assertNavigationLink(
+                    id = "root-nav-submenu-0",
+                    text = "com.example",
+                    address = "root/com.example/index.html",
+                )
+
+                content[2].assertNavigationLink(
+                    id = "root-nav-submenu-0-0",
+                    text = "Sequence",
+                    address = "root/com.example/-sequence/index.html",
+                    icon = NavigationNodeIcon.INTERFACE_KT
+                )
+
+                content[3].assertNavigationLink(
+                    id = "root-nav-submenu-1",
+                    text = "All Types",
+                    address = "root/all-types.html",
+                )
+            }
+        }
+    }
+
+    @Test
     fun `should strike deprecated class link`() {
         val writerPlugin = TestOutputWriterPlugin()
         testInline(
@@ -113,7 +158,7 @@ class NavigationTest : BaseAbstractTest() {
             pluginOverrides = listOf(writerPlugin)
         ) {
             renderingStage = { _, _ ->
-                val content = writerPlugin.writer.navigationHtml().select("div.sideMenuPart")
+                val content = writerPlugin.writer.navigationHtml().select(".toc--part")
                 assertEquals(3, content.size)
 
                 // Navigation menu should be the following:
@@ -167,7 +212,7 @@ class NavigationTest : BaseAbstractTest() {
             pluginOverrides = listOf(writerPlugin)
         ) {
             renderingStage = { _, _ ->
-                val content = writerPlugin.writer.navigationHtml().select("div.sideMenuPart")
+                val content = writerPlugin.writer.navigationHtml().select(".toc--part")
                 assertEquals(3, content.size)
 
                 // Navigation menu should be the following:
@@ -224,7 +269,7 @@ class NavigationTest : BaseAbstractTest() {
             pluginOverrides = listOf(writerPlugin)
         ) {
             renderingStage = { _, _ ->
-                val content = writerPlugin.writer.navigationHtml().select("div.sideMenuPart")
+                val content = writerPlugin.writer.navigationHtml().select(".toc--part")
                 assertEquals(9, content.size)
 
                 // Navigation menu should be the following, sorted by name:
@@ -324,7 +369,7 @@ class NavigationTest : BaseAbstractTest() {
             pluginOverrides = listOf(writerPlugin)
         ) {
             renderingStage = { _, _ ->
-                val content = writerPlugin.writer.navigationHtml().select("div.sideMenuPart")
+                val content = writerPlugin.writer.navigationHtml().select(".toc--part")
                 assertEquals(7, content.size)
 
                 // Navigation menu should be the following
@@ -399,10 +444,9 @@ class NavigationTest : BaseAbstractTest() {
         assertEquals(address, link.attr("href"))
         if (icon != null) {
             val iconStyles =
-                this.selectFirst("div.overview span.nav-link-grid")?.child(0)?.classNames()?.toList() ?: emptyList()
-            assertEquals(3, iconStyles.size)
-            assertEquals("nav-link-child", iconStyles[0])
-            assertEquals(icon.style(), "${iconStyles[1]} ${iconStyles[2]}")
+                this.selectFirst(".toc--part .toc--link-grid")?.child(0)?.classNames()?.toList() ?: emptyList()
+            assertEquals(2, iconStyles.size)
+            assertEquals(icon.style(), "${iconStyles[0]} ${iconStyles[1]}")
         }
         if (isStrikethrough) {
             val textInsideStrikethrough = link.selectFirst("strike")?.text()

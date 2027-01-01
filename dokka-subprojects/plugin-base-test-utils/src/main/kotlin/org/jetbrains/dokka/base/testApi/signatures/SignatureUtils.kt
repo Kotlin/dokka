@@ -1,9 +1,10 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 package signatures
 
+import org.jetbrains.dokka.ExperimentalDokkaApi
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import org.jsoup.select.Elements
@@ -20,4 +21,5 @@ public fun Element.firstSignature(): Element = signature().first() ?: throw NoSu
 public fun Element.lastSignature(): Element = signature().last() ?: throw NoSuchElementException("No signature found")
 
 public class Parameters(vararg matchers: Any) : Tag("span", *matchers, expectedClasses = listOf("parameters"))
+@ExperimentalDokkaApi public class ContextParameters(vararg matchers: Any) : Tag("span", *matchers, expectedClasses = listOf("parameters"))
 public class Parameter(vararg matchers: Any) : Tag("span", *matchers, expectedClasses = listOf("parameter"))

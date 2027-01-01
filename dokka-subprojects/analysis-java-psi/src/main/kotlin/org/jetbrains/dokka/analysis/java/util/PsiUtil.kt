@@ -1,9 +1,10 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 package org.jetbrains.dokka.analysis.java.util
 
+import com.intellij.lang.jvm.JvmModifier
 import com.intellij.psi.*
 import com.intellij.psi.util.PsiTreeUtil
 import org.jetbrains.dokka.InternalDokkaApi
@@ -18,6 +19,11 @@ internal val PsiElement.parentsWithSelf: Sequence<PsiElement>
 
 @InternalDokkaApi
 public fun DRI.Companion.from(psi: PsiElement): DRI = psi.parentsWithSelf.run {
+    if (psi is PsiPackage) {
+        return@run DRI(
+            packageName = psi.qualifiedName,
+        )
+    }
     val psiMethod = firstIsInstanceOrNull<PsiMethod>()
     val psiField = firstIsInstanceOrNull<PsiField>()
     val classes = filterIsInstance<PsiClass>().filterNot { it is PsiTypeParameter }
@@ -42,15 +48,20 @@ public fun DRI.Companion.from(psi: PsiElement): DRI = psi.parentsWithSelf.run {
 internal fun Callable.Companion.from(psi: PsiMethod) = with(psi) {
     Callable(
         name,
-        null,
-        parameterList.parameters.map { param -> JavaClassReference(param.type.canonicalText) })
+        receiver = null,
+        params = parameterList.parameters.map { param -> JavaClassReference(param.type.canonicalText) },
+        isProperty = false,
+        isCompanion = hasModifier(JvmModifier.STATIC)
+    )
 }
 
 internal fun Callable.Companion.from(psi: PsiField): Callable {
     return Callable(
         name = psi.name,
         receiver = null,
-        params = emptyList()
+        params = emptyList(),
+        isProperty = true,
+        isCompanion = psi.hasModifier(JvmModifier.STATIC)
     )
 }
 
@@ -124,3 +135,21 @@ internal val PsiElement.kotlinFqNameProp: String?
         is PsiQualifiedNamedElement -> element.qualifiedName
         else -> null
     }
+
+/**
+ * Copy-paste from [org.jetbrains.dokka.analysis.kotlin.symbols.utils.getLocation]
+ * @return a string in the format `file://file.kt:<line>:<column>`,
+ * or `null` if [psiElement] is not from a source file
+ */
+internal fun getLocation(psiElement: PsiElement): String? {
+    val filePath = psiElement.containingFile?.virtualFile?.path ?: return null
+    val offset = psiElement.textOffset
+    val fileDocument = psiElement.containingFile?.fileDocument
+    val lineNumber = fileDocument?.getLineNumber(offset)
+
+    return if (lineNumber != null) {
+        val column =  offset - fileDocument.getLineStartOffset(lineNumber)
+        "file:///$filePath:${lineNumber + 1}:${column + 1}"
+    } else
+        "file:///$filePath"
+}

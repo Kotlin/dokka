@@ -1,5 +1,5 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 package utils
@@ -267,9 +267,7 @@ fun ContentMatcherBuilder<*>.typealiasSignature(name: String, expressionTarget: 
                                             group {
                                                 +"typealias "
                                                 group {
-                                                    group {
-                                                        link { +name }
-                                                    }
+                                                    link { +name }
                                                     skipAllNotMatching()
                                                 }
                                                 +" = "
@@ -330,12 +328,17 @@ inline fun<reified T> PageNode.contentPage(name: String, block: T.() -> Unit) {
     (dfs { it.name == name } as? T).assertNotNull("The page `$name` is not found").block()
 }
 
-fun ClasslikePageNode.assertHasFunctions(vararg expectedFunctionName: String) {
-    val functions = this.findSectionWithName("Functions").assertNotNull("Functions")
-    val functionsName = functions.children.map { (it.dfs { it is ContentText } as ContentText).text }
-    assertEquals(expectedFunctionName.toList(), functionsName)
-}
+fun ClasslikePageNode.assertHasFunctions(vararg expectedFunctionName: String) = assertHasSignatures("Functions", *expectedFunctionName)
 
+fun ClasslikePageNode.assertHasCompanionFunctions(vararg expectedFunctionName: String) = assertHasSignatures("Companion functions", *expectedFunctionName)
+fun ClasslikePageNode.assertHasCompanionProperty(vararg expectedPropertyName: String) = assertHasSignatures("Companion properties", *expectedPropertyName)
+
+
+private fun ClasslikePageNode.assertHasSignatures(sectionName: String, vararg expectedFunctionName: String) {
+    val signatures = this.findSectionWithName(sectionName).assertNotNull(sectionName)
+    val names = signatures.children.map { (it.dfs { it is ContentText } as ContentText).text }
+    assertEquals(expectedFunctionName.toList(), names)
+}
 fun ClasslikePageNode.findSectionWithName(name: String) : ContentNode? {
     var sectionHeader: ContentHeader? = null
     return content.dfs { node ->
@@ -351,5 +354,7 @@ data class ParamAttributes(
     val type: String
 )
 
-fun RootPageNode.findTestType(packageName: String, name: String) =
-    children.single { it.name == packageName }.children.single { it.name == name } as ContentPage
+fun RootPageNode.findTestType(packageName: String, name: String) = findTestType(packageName, name) { true }
+
+fun RootPageNode.findTestType(packageName: String, name: String, predicate: (ContentPage) -> Boolean) =
+    children.single { it.name == packageName }.children.filter { it.name == name }.map { it as ContentPage }.single(predicate)

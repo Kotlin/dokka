@@ -1,12 +1,16 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 import dokkabuild.overridePublicationArtifactId
+import dokkabuild.utils.downloadLatestKotlinStdlibJvmSources
+import dokkabuild.utils.systemProperty
+import org.gradle.api.tasks.PathSensitivity.RELATIVE
 
 plugins {
     id("dokkabuild.kotlin-jvm")
     id("dokkabuild.publish-jvm")
+    id("dokkabuild.test-k2")
     `java-test-fixtures`
 }
 
@@ -17,8 +21,9 @@ dependencies {
 
     testFixturesApi(projects.dokkaSubprojects.dokkaCore)
 
-    testImplementation(kotlin("test"))
-    testImplementation(projects.dokkaSubprojects.analysisKotlinDescriptors)
+    testImplementation(libs.kotlin.test)
+
+    symbolsTestImplementation(project(path = ":dokka-subprojects:analysis-kotlin-symbols", configuration = "shadow"))
 }
 
 disableTestFixturesPublishing()
@@ -34,3 +39,13 @@ fun disableTestFixturesPublishing() {
     javaComponent.withVariantsFromConfiguration(configurations["testFixturesApiElements"]) { skip() }
     javaComponent.withVariantsFromConfiguration(configurations["testFixturesRuntimeElements"]) { skip() }
 }
+
+
+//region Download and unpack kotlin-stdlib, so EnumTemplatesTest can test synthetic enum functions.
+val kotlinStdlibSourcesDir = downloadLatestKotlinStdlibJvmSources(project)
+tasks.withType<Test>().configureEach {
+    systemProperty
+        .inputDirectory("kotlinStdlibSourcesDir", kotlinStdlibSourcesDir)
+        .withPathSensitivity(RELATIVE)
+}
+//endregion

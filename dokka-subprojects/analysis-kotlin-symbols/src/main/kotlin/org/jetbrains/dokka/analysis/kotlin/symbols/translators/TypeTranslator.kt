@@ -1,87 +1,128 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 package org.jetbrains.dokka.analysis.kotlin.symbols.translators
 
+import com.intellij.psi.PsiElement
 import org.jetbrains.dokka.DokkaConfiguration
 import org.jetbrains.dokka.analysis.kotlin.symbols.translators.AnnotationTranslator.Companion.getPresentableName
+import org.jetbrains.dokka.analysis.kotlin.symbols.utils.filterOutAny
+import org.jetbrains.dokka.analysis.kotlin.symbols.utils.getLocation
 import org.jetbrains.dokka.links.DRI
 import org.jetbrains.dokka.model.*
 import org.jetbrains.dokka.model.properties.PropertyContainer
-import org.jetbrains.kotlin.analysis.api.KtAnalysisSession
-import org.jetbrains.kotlin.analysis.api.KtStarTypeProjection
-import org.jetbrains.kotlin.analysis.api.KtTypeArgumentWithVariance
-import org.jetbrains.kotlin.analysis.api.KtTypeProjection
+import org.jetbrains.kotlin.analysis.api.KaExperimentalApi
+import org.jetbrains.kotlin.analysis.api.KaNonPublicApi
+import org.jetbrains.kotlin.analysis.api.KaSession
 import org.jetbrains.kotlin.analysis.api.annotations.*
 import org.jetbrains.kotlin.analysis.api.symbols.*
 import org.jetbrains.kotlin.analysis.api.types.*
 
 internal const val ERROR_CLASS_NAME = "<ERROR CLASS>"
 
+internal class Location(
+    private val symbol: KaDeclarationSymbol,
+) {
+    context(_: KaSession)
+    fun computePath(): String {
+        val psi: PsiElement? = symbol.sourcePsiSafe<PsiElement>()
+        return if (psi != null)
+            getLocation(psi) ?: getDRIFromSymbol(symbol).toString()
+        else getDRIFromSymbol(symbol).toString()
+    }
+}
+
 /**
- * Maps [KtType] to Dokka [Bound] or [TypeConstructorWithKind].
+ * Maps [KaType] to Dokka [Bound] or [TypeConstructorWithKind].
  *
- * Also, build [AncestryNode] tree from [KtType]
+ * Also, build [AncestryNode] tree from [KaType]
  */
 internal class TypeTranslator(
     private val sourceSet: DokkaConfiguration.DokkaSourceSet,
-    private val annotationTranslator: AnnotationTranslator
+    private val annotationTranslator: AnnotationTranslator,
 ) {
 
     private fun <T> T.toSourceSetDependent() = if (this != null) mapOf(sourceSet to this) else emptyMap()
 
-    private fun KtAnalysisSession.toProjection(typeProjection: KtTypeProjection): Projection =
+    context(_: KaSession)
+    private fun toProjection(typeProjection: KaTypeProjection, location: Location): Projection =
         when (typeProjection) {
-            is KtStarTypeProjection -> Star
-            is KtTypeArgumentWithVariance -> toBoundFrom(typeProjection.type).wrapWithVariance(typeProjection.variance)
+            is KaStarTypeProjection -> Star
+            is KaTypeArgumentWithVariance -> toBoundFrom(typeProjection.type, location).wrapWithVariance(typeProjection.variance)
         }
 
-    private fun KtAnalysisSession.toTypeConstructorFromTypeAliased(classType: KtUsualClassType): TypeAliased {
-        val classSymbol = classType.classSymbol
-        return if (classSymbol is KtTypeAliasSymbol)
+    /**
+     * For example,
+     * ```
+     * typealias Inner = String
+     * typealias Outer = Inner
+     *
+     * val outer: Outer = ""
+     * ```
+     *
+     * `Outer` is [abbreviationType]
+     * `String` is [fullyExpandedType]
+     */
+    context(_: KaSession)
+    private fun toBoundFromTypeAliased(abbreviationType: KaClassType, fullyExpandedType: Bound, location: Location): TypeAliased {
+        val classSymbol = abbreviationType.symbol
+        return if (classSymbol is KaTypeAliasSymbol)
             TypeAliased(
-                typeAlias = GenericTypeConstructor(
-                    dri = getDRIFromNonErrorClassType(classType),
-                    projections = classType.ownTypeArguments.map { toProjection(it) }),
-                inner = toBoundFrom(classType.fullyExpandedType),
+                typeAlias = asNullableIfMarked(
+                    abbreviationType,
+                    bound = GenericTypeConstructor(
+                        dri = getDRIFromClassType(abbreviationType),
+                        projections = abbreviationType.typeArguments.map { toProjection(it, location) }
+                    )
+                ),
+                inner = fullyExpandedType,
                 extra = PropertyContainer.withAll(
-                    getDokkaAnnotationsFrom(classType)?.toSourceSetDependent()?.toAnnotations()
+                    getDokkaAnnotationsFrom(abbreviationType)?.toSourceSetDependent()?.toAnnotations()
                 )
             ) else
             throw IllegalStateException("Expected type alias symbol in type")
     }
 
-    private fun KtAnalysisSession.toTypeConstructorFrom(classType: KtNonErrorClassType) =
+    context(_: KaSession)
+    private fun toTypeConstructorFrom(classType: KaClassType, location: Location) =
         GenericTypeConstructor(
-            dri = getDRIFromNonErrorClassType(classType),
-            projections = classType.ownTypeArguments.map { toProjection(it) },
+            dri = getDRIFromClassType(classType),
+            projections = classType.typeArguments.map { toProjection(it, location) },
             presentableName = classType.getPresentableName(),
             extra = PropertyContainer.withAll(
                 getDokkaAnnotationsFrom(classType)?.toSourceSetDependent()?.toAnnotations()
             )
         )
 
-    private fun KtAnalysisSession.toFunctionalTypeConstructorFrom(functionalType: KtFunctionalType) =
-        FunctionalTypeConstructor(
-            dri = getDRIFromNonErrorClassType(functionalType),
-            projections = functionalType.ownTypeArguments.map { toProjection(it) },
-            isExtensionFunction = functionalType.receiverType != null,
-            isSuspendable = functionalType.isSuspend,
-            presentableName = functionalType.getPresentableName(),
-            extra = PropertyContainer.withAll(
-                getDokkaAnnotationsFrom(functionalType)?.toSourceSetDependent()?.toAnnotations()
-            )
-        )
+    context(_: KaSession)
+    private fun toFunctionalTypeConstructorFrom(functionalType: KaFunctionType, location: Location) = FunctionalTypeConstructor(
+        dri = getDRIFromClassType(functionalType),
+        projections = functionalType.typeArguments.map { toProjection(it, location) },
+        isExtensionFunction = functionalType.receiverType != null,
+        isSuspendable = functionalType.isSuspend,
+        presentableName = functionalType.getPresentableName(),
+        extra = PropertyContainer.withAll(
+            getDokkaAnnotationsFrom(functionalType)?.toSourceSetDependent()?.toAnnotations()
+        ),
+        contextParametersCount = functionalType.contextParameterTypes.size
+    )
 
-    fun KtAnalysisSession.toBoundFrom(type: KtType): Bound =
+    context(_: KaSession)
+    fun toBoundFrom(type: KaType, location: Location): Bound {
+        val abbreviation = type.abbreviation
+        val bound = toBoundFromNoAbbreviation(type, location)
+        return when {
+            abbreviation != null -> toBoundFromTypeAliased(abbreviation, bound, location)
+            else -> bound
+        }
+    }
+
+    context(_: KaSession)
+    private fun toBoundFromNoAbbreviation(type: KaType, location: Location): Bound =
         when (type) {
-            is KtUsualClassType -> {
-                if (type.classSymbol is KtTypeAliasSymbol) toTypeConstructorFromTypeAliased(type)
-                else toTypeConstructorFrom(type)
-            }
-
-            is KtTypeParameterType -> TypeParameter(
+            is KaUsualClassType -> toTypeConstructorFrom(type, location)
+            is KaTypeParameterType -> TypeParameter(
                 dri = getDRIFromTypeParameter(type.symbol),
                 name = type.name.asString(),
                 presentableName = type.getPresentableName(),
@@ -89,113 +130,119 @@ internal class TypeTranslator(
                     getDokkaAnnotationsFrom(type)?.toSourceSetDependent()?.toAnnotations()
                 )
             )
-
-            is KtClassErrorType -> UnresolvedBound(type.toString())
-            is KtFunctionalType -> {
-                /**
-                 * For example
-                 * `typealias CompletionHandler = (cause: Throwable?) -> Unit`
-                 * has functional type with no type arguments in K2
-                 * In K1 we have a usual generic type
-                 */
-                if (type.ownTypeArguments.isEmpty())
-                    toTypeConstructorFrom(type)
-                else
-                    toFunctionalTypeConstructorFrom(type)
+            is KaErrorType -> {
+                val extra = unresolvedTypeExtraFrom(type, location)
+                @OptIn(KaNonPublicApi::class)
+                UnresolvedBound(type.presentableText ?: type.toString(), PropertyContainer.withAll(extra))
             }
-            is KtDynamicType -> Dynamic
-            is KtDefinitelyNotNullType -> DefinitelyNonNullable(
-                toBoundFrom(type.original)
+            is KaFunctionType -> toFunctionalTypeConstructorFrom(type, location)
+            is KaDynamicType -> Dynamic
+            is KaDefinitelyNotNullType -> DefinitelyNonNullable(
+                toBoundFrom(type.original, location)
             )
 
-            is KtFlexibleType -> TypeAliased(
-                toBoundFrom(type.upperBound),
-                toBoundFrom(type.lowerBound),
-                extra = PropertyContainer.withAll(
-                    getDokkaAnnotationsFrom(type)?.toSourceSetDependent()?.toAnnotations()
-                )
-            )
-
-            is KtTypeErrorType -> UnresolvedBound(type.toString())
-            is KtCapturedType -> throw NotImplementedError()
-            is KtIntegerLiteralType -> throw NotImplementedError()
-            is KtIntersectionType -> throw NotImplementedError()
+            is KaFlexibleType -> toBoundFrom(type.upperBound, location)
+            // can occur in the return type of Kotlin getters
+            is KaIntersectionType -> toBoundFromNoAbbreviation(@OptIn(KaExperimentalApi::class) type.approximateToDenotableSupertypeOrSelf(false), location)
+            is KaCapturedType -> throw NotImplementedError("`KaCapturedType` is not supported")
+            else -> throw NotImplementedError("$type is unknown type")
         }.let {
-            if (type.isMarkedNullable) Nullable(it) else it
+            asNullableIfMarked(type, it)
         }
 
-    fun KtAnalysisSession.buildAncestryInformationFrom(
-        type: KtType
+    context(_: KaSession)
+    private fun asNullableIfMarked(type: KaType, bound: Bound): Bound =
+        if (type.isMarkedNullable) Nullable(bound) else bound
+
+
+    context(_: KaSession)
+    internal fun buildAncestryInformationFrom(
+        type: KaType,
+        location: Location
     ): AncestryNode {
-        val (interfaces, superclass) = type.getDirectSuperTypes().filterNot { it.isAny }
+        val (interfaces, superclass) = type.directSupertypes(true).filterOutAny()
             .partition {
-                val typeConstructorWithKind = toTypeConstructorWithKindFrom(it)
+                val typeConstructorWithKind = toTypeConstructorWithKindFrom(it, location)
                 typeConstructorWithKind.kind == KotlinClassKindTypes.INTERFACE ||
                         typeConstructorWithKind.kind == JavaClassKindTypes.INTERFACE
             }
 
         return AncestryNode(
-            typeConstructor = toTypeConstructorWithKindFrom(type).typeConstructor,
-            superclass = superclass.map { buildAncestryInformationFrom(it) }.singleOrNull(),
-            interfaces = interfaces.map { buildAncestryInformationFrom(it) }
+            typeConstructor = toTypeConstructorWithKindFrom(type, location).typeConstructor,
+            superclass = superclass.map { buildAncestryInformationFrom(it, location) }.singleOrNull(),
+            interfaces = interfaces.map { buildAncestryInformationFrom(it, location) }
         )
     }
 
-    internal fun KtAnalysisSession.toTypeConstructorWithKindFrom(type: KtType): TypeConstructorWithKind = when (type) {
-        is KtUsualClassType ->
-            when (val classSymbol = type.classSymbol) {
-                is KtNamedClassOrObjectSymbol -> TypeConstructorWithKind(
-                    toTypeConstructorFrom(type),
-                    classSymbol.classKind.toDokkaClassKind()
+    context(_: KaSession)
+    internal fun toTypeConstructorWithKindFrom(type: KaType, location: Location): TypeConstructorWithKind = when (type) {
+        is KaUsualClassType ->
+            when (val classSymbol = type.symbol) {
+                is KaNamedClassSymbol -> TypeConstructorWithKind(
+                    toTypeConstructorFrom(type, location),
+                    classSymbol.classKind.toDokkaClassKind(
+                        isJava = classSymbol.origin == KaSymbolOrigin.JAVA_SOURCE || classSymbol.origin == KaSymbolOrigin.JAVA_LIBRARY
+                    )
                 )
 
-                is KtAnonymousObjectSymbol -> throw NotImplementedError()
-                is KtTypeAliasSymbol -> toTypeConstructorWithKindFrom(classSymbol.expandedType)
+                is KaAnonymousObjectSymbol -> throw NotImplementedError()
+                is KaTypeAliasSymbol -> toTypeConstructorWithKindFrom(classSymbol.expandedType, location)
             }
-
-        is KtClassErrorType -> TypeConstructorWithKind(
-            GenericTypeConstructor(
-                dri = DRI(packageName = "", classNames = "$ERROR_CLASS_NAME $type"),
-                projections = emptyList(),
-
+        is KaErrorType -> {
+            val extra = unresolvedTypeExtraFrom(type, location)
+            @OptIn(KaNonPublicApi::class)
+            TypeConstructorWithKind(
+                GenericTypeConstructor(
+                    dri = DRI(packageName = "", classNames = type.presentableText ?: "$ERROR_CLASS_NAME $type"),
+                    projections = emptyList(),
+                    extra = PropertyContainer.withAll(extra),
                 ),
+                KotlinClassKindTypes.CLASS
+            )
+        }
+
+        is KaFunctionType -> TypeConstructorWithKind(
+            toFunctionalTypeConstructorFrom(type, location),
             KotlinClassKindTypes.CLASS
         )
 
-        is KtTypeErrorType -> TypeConstructorWithKind(
-            GenericTypeConstructor(
-                dri = DRI(packageName = "", classNames = "$ERROR_CLASS_NAME $type"),
-                projections = emptyList(),
+        is KaDefinitelyNotNullType -> toTypeConstructorWithKindFrom(type.original, location)
 
-                ),
-            KotlinClassKindTypes.CLASS
-        )
-
-        is KtFunctionalType -> TypeConstructorWithKind(
-            toFunctionalTypeConstructorFrom(type),
-            KotlinClassKindTypes.CLASS
-        )
-
-        is KtDefinitelyNotNullType -> toTypeConstructorWithKindFrom(type.original)
-
-        is KtCapturedType -> throw NotImplementedError()
-        is KtDynamicType -> throw NotImplementedError()
-        is KtFlexibleType -> throw NotImplementedError()
-        is KtIntegerLiteralType -> throw NotImplementedError()
-        is KtIntersectionType -> throw NotImplementedError()
-        is KtTypeParameterType -> throw NotImplementedError()
+        is KaCapturedType -> throw NotImplementedError()
+        is KaDynamicType -> throw NotImplementedError()
+        is KaFlexibleType -> throw NotImplementedError()
+        is KaIntersectionType -> throw NotImplementedError()
+        is KaTypeParameterType -> throw NotImplementedError()
+        else -> throw NotImplementedError()
     }
 
-    private fun KtAnalysisSession.getDokkaAnnotationsFrom(annotated: KtAnnotated): List<Annotations.Annotation>? =
+    context(_: KaSession)
+    private fun getDokkaAnnotationsFrom(annotated: KaAnnotated): List<Annotations.Annotation>? =
         with(annotationTranslator) { getAllAnnotationsFrom(annotated) }.takeUnless { it.isEmpty() }
 
-    private fun KtClassKind.toDokkaClassKind() = when (this) {
-        KtClassKind.CLASS -> KotlinClassKindTypes.CLASS
-        KtClassKind.ENUM_CLASS -> KotlinClassKindTypes.ENUM_CLASS
-        KtClassKind.ANNOTATION_CLASS -> KotlinClassKindTypes.ANNOTATION_CLASS
-        KtClassKind.OBJECT -> KotlinClassKindTypes.OBJECT
-        KtClassKind.COMPANION_OBJECT -> KotlinClassKindTypes.OBJECT
-        KtClassKind.INTERFACE -> KotlinClassKindTypes.INTERFACE
-        KtClassKind.ANONYMOUS_OBJECT -> KotlinClassKindTypes.OBJECT
+    private fun KaClassKind.toDokkaClassKind(isJava: Boolean = false): ClassKind = when (this) {
+        KaClassKind.CLASS -> if (isJava) JavaClassKindTypes.CLASS else KotlinClassKindTypes.CLASS
+        KaClassKind.ENUM_CLASS -> if (isJava) JavaClassKindTypes.ENUM_CLASS else KotlinClassKindTypes.ENUM_CLASS
+        KaClassKind.ANNOTATION_CLASS -> if (isJava) JavaClassKindTypes.ANNOTATION_CLASS else KotlinClassKindTypes.ANNOTATION_CLASS
+        KaClassKind.OBJECT -> KotlinClassKindTypes.OBJECT
+        KaClassKind.COMPANION_OBJECT -> KotlinClassKindTypes.OBJECT
+        KaClassKind.INTERFACE -> if (isJava) JavaClassKindTypes.INTERFACE else KotlinClassKindTypes.INTERFACE
+        KaClassKind.ANONYMOUS_OBJECT -> KotlinClassKindTypes.OBJECT
+    }
+
+    context(_: KaSession)
+    private fun unresolvedTypeExtraFrom(
+        errorType: KaErrorType,
+        location: Location,
+    ): UnresolvedTypeExtra {
+        @OptIn(KaNonPublicApi::class)
+        val message = errorType.presentableText
+            ?.let { "`$it` is unresolved" }
+            ?: errorType.errorMessage
+
+        return UnresolvedTypeExtra(
+            location = with(location) { computePath() },
+            message = message,
+        )
     }
 }

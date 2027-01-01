@@ -1,12 +1,13 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 package content.annotations
 
 import matchers.content.*
 import org.jetbrains.dokka.Platform
-import org.jetbrains.dokka.base.transformers.pages.annotations.SinceKotlinTransformer
+import org.jetbrains.dokka.base.DokkaBaseInternalConfiguration
+import org.jetbrains.dokka.base.DokkaBaseInternalConfiguration.SHOULD_DISPLAY_SINCE_KOTLIN_SYS_PROP
 import org.jetbrains.dokka.base.transformers.pages.annotations.SinceKotlinVersion
 import org.jetbrains.dokka.model.DFunction
 import org.jetbrains.dokka.model.dfs
@@ -32,11 +33,12 @@ class SinceKotlinTest : AbstractRenderingTest() {
 
     @BeforeTest
     fun setSystemProperty() {
-        System.setProperty(SinceKotlinTransformer.SHOULD_DISPLAY_SINCE_KOTLIN_SYS_PROP, "true")
+        DokkaBaseInternalConfiguration.setProperty(SHOULD_DISPLAY_SINCE_KOTLIN_SYS_PROP, "true")
     }
+
     @AfterTest
     fun clearSystemProperty() {
-        System.clearProperty(SinceKotlinTransformer.SHOULD_DISPLAY_SINCE_KOTLIN_SYS_PROP)
+        DokkaBaseInternalConfiguration.clearProperty(SHOULD_DISPLAY_SINCE_KOTLIN_SYS_PROP)
     }
 
     @Test
@@ -50,7 +52,7 @@ class SinceKotlinTest : AbstractRenderingTest() {
     }
 
     @Test
-    fun `rendered SinceKotlin custom tag for typealias, extensions, functions, properties`() {
+    fun `rendered SinceKotlin custom tag for typealias, extensions, functions, properties`() = withAllTypesPage {
         val writerPlugin = TestOutputWriterPlugin()
 
         testInline(
@@ -70,13 +72,20 @@ class SinceKotlinTest : AbstractRenderingTest() {
             |typealias Str = String
             |@SinceKotlin("1.5")
             |val str = "str"
+            |@SinceKotlin("1.5")
+            |class A
         """.trimIndent(),
             testConfiguration,
             pluginOverrides = listOf(writerPlugin)
         ) {
             renderingStage = { _, _ ->
+                // 5 = 2 functions, 1 typealias, 1 property, 1 class
                 val content = writerPlugin.renderedContent("root/test/index.html")
-                assertEquals(4, content.getElementsContainingOwnText("Since Kotlin").count())
+                assertEquals(5, content.getElementsContainingOwnText("Since Kotlin").count())
+
+                // 2 = 1 typealias, 1 class
+                val allTypesContent = writerPlugin.renderedContent("root/all-types.html")
+                assertEquals(2, allTypesContent.getElementsContainingOwnText("Since Kotlin").count())
             }
         }
     }
@@ -141,9 +150,14 @@ class SinceKotlinTest : AbstractRenderingTest() {
                     name = "js"
                 }
                 sourceSet {
-                    sourceRoots = listOf("src/wasm/")
-                    analysisPlatform = "wasm"
-                    name = "wasm"
+                    sourceRoots = listOf("src/wasmWasi/")
+                    analysisPlatform = "wasmWasi"
+                    name = "wasmWasi"
+                }
+                sourceSet {
+                    sourceRoots = listOf("src/wasmJs/")
+                    analysisPlatform = "wasmJs"
+                    name = "wasmJs"
                 }
             }
         }
@@ -173,7 +187,13 @@ class SinceKotlinTest : AbstractRenderingTest() {
             |fun ring(abc: String): String {
             |    return "My precious " + abc
             |}
-            |/src/wasm/kotlin/test/source.kt
+            |/src/wasmWasi/kotlin/test/source.kt
+            |package test
+            |
+            |fun ring(abc: String): String {
+            |    return "My precious " + abc
+            |}            
+            |/src/wasmJs/kotlin/test/source.kt
             |package test
             |
             |fun ring(abc: String): String {
@@ -190,7 +210,8 @@ class SinceKotlinTest : AbstractRenderingTest() {
                         Platform.jvm to SinceKotlinVersion("1.0"),
                         Platform.js to SinceKotlinVersion("1.1"),
                         Platform.native to SinceKotlinVersion("1.3"),
-                        Platform.wasm to SinceKotlinVersion("1.8"),
+                        Platform.wasmWasi to SinceKotlinVersion("1.8"),
+                        Platform.wasmJs to SinceKotlinVersion("1.8"),
                     )
 
                     for(i in sinceKotlin) {
@@ -232,9 +253,14 @@ class SinceKotlinTest : AbstractRenderingTest() {
                     name = "js"
                 }
                 sourceSet {
-                    sourceRoots = listOf("src/wasm/")
-                    analysisPlatform = "wasm"
-                    name = "wasm"
+                    sourceRoots = listOf("src/wasmWasi/")
+                    analysisPlatform = "wasmWasi"
+                    name = "wasmWasi"
+                }
+                sourceSet {
+                    sourceRoots = listOf("src/wasmJs/")
+                    analysisPlatform = "wasmJs"
+                    name = "wasmJs"
                 }
             }
         }
@@ -272,7 +298,15 @@ class SinceKotlinTest : AbstractRenderingTest() {
             |fun ring(abc: String): String {
             |    return "My precious " + abc
             |}            
-            |/src/wasm/kotlin/test/source.kt
+            |/src/wasmWasi/kotlin/test/source.kt
+            |package test
+            |
+            |/** dssdd */
+            |@SinceKotlin("1.3")
+            |fun ring(abc: String): String {
+            |    return "My precious " + abc
+            |}            
+            |/src/wasmJs/kotlin/test/source.kt
             |package test
             |
             |/** dssdd */
@@ -291,7 +325,8 @@ class SinceKotlinTest : AbstractRenderingTest() {
                         Platform.jvm to SinceKotlinVersion("1.3"),
                         Platform.js to SinceKotlinVersion("1.3"),
                         Platform.native to SinceKotlinVersion("1.3"),
-                        Platform.wasm to SinceKotlinVersion("1.8"),
+                        Platform.wasmWasi to SinceKotlinVersion("1.8"),
+                        Platform.wasmJs to SinceKotlinVersion("1.8"),
                     )
 
                     for(i in sinceKotlin) {

@@ -1,5 +1,5 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 package org.jetbrains.dokka.it
@@ -13,19 +13,20 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
-public abstract class AbstractIntegrationTest {
+abstract class AbstractIntegrationTest {
 
     @field:TempDir
-    public lateinit var tempFolder: File
+    lateinit var tempFolder: File
 
-    public val projectDir: File get() = File(tempFolder, "project")
+    /** Working directory of the test. Contains the project that should be tested. */
+    val projectDir: File get() = File(tempFolder, "project")
 
-    public fun File.allDescendentsWithExtension(extension: String): Sequence<File> =
+    fun File.allDescendentsWithExtension(extension: String): Sequence<File> =
         this.walkTopDown().filter { it.isFile && it.extension == extension }
 
-    public fun File.allHtmlFiles(): Sequence<File> = allDescendentsWithExtension("html")
+    fun File.allHtmlFiles(): Sequence<File> = allDescendentsWithExtension("html")
 
-    public fun File.allGfmFiles(): Sequence<File> = allDescendentsWithExtension("md")
+    fun File.allGfmFiles(): Sequence<File> = allDescendentsWithExtension("md")
 
     protected fun assertContainsNoErrorClass(file: File) {
         val fileText = file.readText()
@@ -35,7 +36,7 @@ public abstract class AbstractIntegrationTest {
         )
     }
 
-    protected fun assertNoEmptyLinks(file: File) {
+    protected open fun assertNoEmptyLinks(file: File) {
         val regex = Regex("[\"']#[\"']")
         val fileText = file.readText()
         assertFalse(
@@ -44,13 +45,13 @@ public abstract class AbstractIntegrationTest {
         )
     }
 
-    protected fun assertNoUnresolvedLinks(file: File, exceptions: Set<String> = emptySet()) {
+    protected fun assertNoUnresolvedLinks(file: File) {
         val fileText = file.readText()
         val regex = Regex("""data-unresolved-link="\[(.+?(?=]"))""")
         val match = regex.findAll(fileText).map { it.groups[1]!!.value }
 
         assertTrue(
-            match.filterNot { it in exceptions }.toList().isEmpty(),
+            match.toList().isEmpty(),
             "Unexpected unresolved link in ${file.path}\n" + fileText
         )
     }

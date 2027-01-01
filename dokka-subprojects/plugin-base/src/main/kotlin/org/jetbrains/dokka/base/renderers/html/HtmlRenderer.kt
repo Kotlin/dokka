@@ -1,10 +1,13 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 package org.jetbrains.dokka.base.renderers.html
 
 import kotlinx.html.*
+import kotlinx.html.consumers.delayed
+import kotlinx.html.consumers.onFinalizeMap
+import kotlinx.html.stream.HTMLStreamBuilder
 import kotlinx.html.stream.createHTML
 import org.jetbrains.dokka.DokkaSourceSetID
 import org.jetbrains.dokka.Platform
@@ -19,6 +22,7 @@ import org.jetbrains.dokka.base.resolvers.anchors.SymbolAnchorHint
 import org.jetbrains.dokka.base.resolvers.local.DokkaBaseLocationProvider
 import org.jetbrains.dokka.base.templating.*
 import org.jetbrains.dokka.base.transformers.documentables.CallableExtensions
+import org.jetbrains.dokka.base.pages.AllTypesPageNode
 import org.jetbrains.dokka.base.translators.documentables.shouldDocumentConstructors
 import org.jetbrains.dokka.links.DRI
 import org.jetbrains.dokka.model.*
@@ -215,7 +219,12 @@ public open class HtmlRenderer(
                 childrenCallback()
             }
             node.hasStyle(TextStyle.Quotation) -> blockQuote(additionalClasses) { childrenCallback() }
-            node.hasStyle(TextStyle.FloatingRight) -> span("clearfix") { span("floating-right") { childrenCallback() } }
+            node.hasStyle(TextStyle.FloatingRight) -> span("source-link-wrapper") {
+                span("source-link") {
+                    attributes["data-element-type"] = "source-link"
+                    childrenCallback()
+                }
+            }
             node.hasStyle(TextStyle.Strikethrough) -> strike { childrenCallback() }
             node.isAnchorable -> buildAnchor(
                 node.anchor!!,
@@ -238,9 +247,9 @@ public open class HtmlRenderer(
         }
     }
 
-    private fun FlowContent.copyButton() = span(classes = "top-right-position") {
-        span("copy-icon")
+    private fun FlowContent.copyButton() = span(classes = "copy-tooltip") {
         copiedPopup("Content copied to clipboard", "popup-to-left")
+        span("copy-icon")
     }
 
     private fun FlowContent.copiedPopup(notificationContent: String, additionalClasses: String = "") =
@@ -314,12 +323,12 @@ public open class HtmlRenderer(
     ): List<Pair<DisplaySourceSet, String>> {
         var counter = 0
         return nodes.toList().map { (sourceSet, elements) ->
-            val htmlContent = createHTML(prettyPrint = false).prepareForTemplates().div {
+            val htmlContent = createSmallHTML(prettyPrint = false).prepareForTemplates().div {
                 elements.forEach {
                     buildContentNode(it, pageContext, sourceSet)
                 }
             }.stripDiv()
-            sourceSet to createHTML(prettyPrint = false).prepareForTemplates()
+            sourceSet to createSmallHTML(prettyPrint = false).prepareForTemplates()
                 .div(classes = "content sourceset-dependent-content") {
                     if (counter++ == 0) attributes["data-active"] = ""
                     attributes["data-togglable"] = sourceSet.sourceSetIDs.merged.toString()
@@ -343,18 +352,18 @@ public open class HtmlRenderer(
                 val distinct =
                     groupDivergentInstancesWithSourceSet(it.value, it.key, pageContext,
                         beforeTransformer = { instance, _, sourceSet ->
-                            createHTML(prettyPrint = false).prepareForTemplates().div {
-                                instance.before?.let { before ->
+                            instance.before?.let { before ->
+                                createSmallHTML(prettyPrint = false).prepareForTemplates().div {
                                     buildContentNode(before, pageContext, sourceSet)
-                                }
-                            }.stripDiv()
+                                }.stripDiv()
+                            } ?: ""
                         },
                         afterTransformer = { instance, _, sourceSet ->
-                            createHTML(prettyPrint = false).prepareForTemplates().div {
-                                instance.after?.let { after ->
+                            instance.after?.let { after ->
+                                createSmallHTML(prettyPrint = false).prepareForTemplates().div {
                                     buildContentNode(after, pageContext, sourceSet)
-                                }
-                            }.stripDiv()
+                                }.stripDiv()
+                            } ?: ""
                         })
 
                 val isPageWithOverloadedMembers = pageContext is MemberPage && pageContext.documentables().size > 1
@@ -474,7 +483,10 @@ public open class HtmlRenderer(
             ?.let {
                 when (pageContext) {
                     is MultimoduleRootPage -> buildRowForMultiModule(node, it, pageContext, sourceSetRestriction)
-                    is ModulePage -> buildRowForModule(node, it, pageContext, sourceSetRestriction)
+
+                    is ModulePage,
+                    is AllTypesPageNode -> buildRowForPlatformTaggedBrief(node, it, pageContext, sourceSetRestriction)
+
                     else -> buildRowForContent(node, it, pageContext, sourceSetRestriction)
                 }
             }
@@ -487,7 +499,7 @@ public open class HtmlRenderer(
         sourceSetRestriction: Set<DisplaySourceSet>?
     ) {
         buildAnchor(contextNode)
-        div(classes = "table-row") {
+        div(classes = "table-row table-row_multimodule") {
             div("main-subrow " + contextNode.style.joinToString(separator = " ")) {
                 buildRowHeaderLink(toRender, pageContext, sourceSetRestriction, contextNode.anchor, "w-100")
                 div {
@@ -497,19 +509,24 @@ public open class HtmlRenderer(
         }
     }
 
-    private fun FlowContent.buildRowForModule(
+    /**
+     * Builds a row with support for filtering and showing platform bubble and brief content.
+     *
+     * Used for rendering packages in [ModulePage] and types in [AllTypesPageNode]
+     */
+    private fun FlowContent.buildRowForPlatformTaggedBrief(
         contextNode: ContentGroup,
         toRender: List<ContentNode>,
         pageContext: ContentPage,
         sourceSetRestriction: Set<DisplaySourceSet>?
     ) {
         buildAnchor(contextNode)
-        div(classes = "table-row") {
+        div(classes = "table-row table-row_platform-tagged") {
             addSourceSetFilteringAttributes(contextNode)
             div {
                 div("main-subrow " + contextNode.style.joinToString(separator = " ")) {
                     buildRowHeaderLink(toRender, pageContext, sourceSetRestriction, contextNode.anchor)
-                    div("pull-right") {
+                    div("pull-right platform-tags--wrapper") {
                         if (ContentKind.shouldBePlatformTagged(contextNode.dci.kind)) {
                             createPlatformTags(contextNode, cssClasses = "no-gutters")
                         }
@@ -529,7 +546,7 @@ public open class HtmlRenderer(
         sourceSetRestriction: Set<DisplaySourceSet>?
     ) {
         buildAnchor(contextNode)
-        div(classes = "table-row") {
+        div(classes = "table-row table-row_content") {
             contextNode.extra.extraTabbedContentType()?.let { attributes[TOGGLEABLE_CONTENT_TYPE_ATTR] = it.value.toHtmlAttribute() }
             addSourceSetFilteringAttributes(contextNode)
             div("main-subrow keyValue " + contextNode.style.joinToString(separator = " ")) {
@@ -612,6 +629,8 @@ public open class HtmlRenderer(
                         "jvm" -> classes = classes + "jvm-like"
                         "js" -> classes = classes + "js-like"
                         "wasm" -> classes = classes + "wasm-like"
+                        "wasmJs" -> classes = classes + "wasm-like"
+                        "wasmWasi" -> classes = classes + "wasm-like"
                     }
                     text(it.name)
                 }
@@ -653,24 +672,26 @@ public open class HtmlRenderer(
         pageContext: ContentPage,
         sourceSetRestriction: Set<DisplaySourceSet>?
     ) {
-        table {
-            thead {
-                node.header.forEach {
-                    tr {
-                        it.children.forEach {
-                            th {
-                                it.build(this@table, pageContext, sourceSetRestriction)
+        div(classes = "table--container") {
+            table {
+                thead {
+                    node.header.forEach {
+                        tr {
+                            it.children.forEach {
+                                th {
+                                    it.build(this@table, pageContext, sourceSetRestriction)
+                                }
                             }
                         }
                     }
                 }
-            }
-            tbody {
-                node.children.forEach {
-                    tr {
-                        it.children.forEach {
-                            td {
-                                it.build(this, pageContext, sourceSetRestriction)
+                tbody {
+                    node.children.forEach {
+                        tr {
+                            it.children.forEach {
+                                td {
+                                    it.build(this, pageContext, sourceSetRestriction)
+                                }
                             }
                         }
                     }
@@ -845,12 +866,7 @@ public open class HtmlRenderer(
                     code.children.forEach { buildContentNode(it, pageContext) }
                 }
             }
-            /*
-            Disable copy button on samples as:
-             - it is useless
-             - it overflows with playground's run button
-             */
-            if (!code.style.contains(ContentStyle.RunnableSample)) copyButton()
+            copyButton()
         }
     }
 
@@ -896,8 +912,10 @@ public open class HtmlRenderer(
             TextStyle.Italic -> i { body() }
             TextStyle.Strikethrough -> strike { body() }
             TextStyle.Strong -> strong { body() }
+            TextStyle.Emphasis -> em { body() }
             TextStyle.Var -> htmlVar { body() }
             TextStyle.Underlined -> underline { body() }
+            TextStyle.Highlight -> mark { body() }
             is TokenStyle -> span("token ${styleToApply.prismJsClass()}") { body() }
             else -> body()
         }
@@ -927,6 +945,14 @@ public open class HtmlRenderer(
             is MemberPage -> "member"
             else -> null
         }
+
+    // same as createHTML but creates StringBuilder of default size instead of using StringBuilder with 32kb size (default)
+    // it's useful for cases with "embedded html" f.e source-set-dependent content.
+    // capacity of the StringBuilder was selected after experiments based on generating documentation for kotlin-stdlib
+    private fun createSmallHTML(prettyPrint: Boolean = true, xhtmlCompatible: Boolean = false): TagConsumer<String> =
+        HTMLStreamBuilder(StringBuilder(256), prettyPrint, xhtmlCompatible)
+            .onFinalizeMap { sb, _ -> sb.toString() }
+            .delayed()
 
     public open fun buildHtml(
         page: PageNode,

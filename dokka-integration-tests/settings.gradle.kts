@@ -1,23 +1,35 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
-
-@file:Suppress("UnstableApiUsage")
 
 rootProject.name = "dokka-integration-tests"
 
 pluginManagement {
     includeBuild("../build-logic")
+    includeBuild("../build-settings-logic")
 
     repositories {
-        gradlePluginPortal()
-        mavenCentral()
+        mavenCentral {
+            setUrl("https://cache-redirector.jetbrains.com/maven-central")
+            name = "MavenCentral-JBCache"
+        }
+        maven("https://cache-redirector.jetbrains.com/plugins.gradle.org/m2") {
+            name = "GradlePluginPortal-JBCache"
+        }
     }
 }
 
+plugins {
+    id("dokkasettings")
+}
+
 dependencyResolutionManagement {
+    @Suppress("UnstableApiUsage")
     repositories {
-        mavenCentral()
+        mavenCentral {
+            setUrl("https://cache-redirector.jetbrains.com/maven-central")
+            name = "MavenCentral-JBCache"
+        }
     }
 
     versionCatalogs {
@@ -27,10 +39,10 @@ dependencyResolutionManagement {
     }
 }
 
-includeBuild("../dokka-runners/runner-gradle-plugin-classic")
+includeBuild("../dokka-runners/dokka-gradle-plugin")
 includeBuild("../dokka-runners/runner-maven-plugin")
 includeBuild("../dokka-runners/runner-cli")
-includeBuild("../.") // include the very root aggregating build so that we can depend on its tasks
+includeBuild("../.") // depend on the root project, so integration-tests can depend on projects in `dokka-subprojects/*`
 
 include(
     ":cli",

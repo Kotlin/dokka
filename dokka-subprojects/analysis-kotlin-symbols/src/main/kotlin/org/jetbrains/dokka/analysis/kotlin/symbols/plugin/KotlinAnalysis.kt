@@ -1,5 +1,5 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 package org.jetbrains.dokka.analysis.kotlin.symbols.plugin
@@ -9,25 +9,31 @@ import com.intellij.openapi.util.Disposer
 import org.jetbrains.dokka.DokkaConfiguration
 import org.jetbrains.dokka.DokkaSourceSetID
 import org.jetbrains.dokka.Platform
+import org.jetbrains.dokka.analysis.java.registerJavaPsiExtensionPoints
 import org.jetbrains.dokka.utilities.DokkaLogger
-import org.jetbrains.kotlin.analysis.api.KtAnalysisApiInternals
-import org.jetbrains.kotlin.analysis.api.lifetime.KtLifetimeTokenProvider
-import org.jetbrains.kotlin.analysis.api.standalone.KtAlwaysAccessibleLifetimeTokenProvider
+import org.jetbrains.kotlin.analysis.api.projectStructure.KaSourceModule
 import org.jetbrains.kotlin.analysis.api.standalone.buildStandaloneAnalysisAPISession
-import org.jetbrains.kotlin.analysis.project.structure.KtSourceModule
 import org.jetbrains.kotlin.analysis.project.structure.builder.KtModuleBuilder
 import org.jetbrains.kotlin.analysis.project.structure.builder.buildKtLibraryModule
 import org.jetbrains.kotlin.analysis.project.structure.builder.buildKtSdkModule
 import org.jetbrains.kotlin.analysis.project.structure.builder.buildKtSourceModule
-import org.jetbrains.kotlin.config.*
+import org.jetbrains.kotlin.config.AnalysisFlags
+import org.jetbrains.kotlin.config.ApiVersion
+import org.jetbrains.kotlin.config.LanguageFeature
+import org.jetbrains.kotlin.config.LanguageVersion
+import org.jetbrains.kotlin.config.LanguageVersionSettingsImpl
 import org.jetbrains.kotlin.platform.CommonPlatforms
 import org.jetbrains.kotlin.platform.js.JsPlatforms
 import org.jetbrains.kotlin.platform.jvm.JvmPlatforms
 import org.jetbrains.kotlin.platform.konan.NativePlatforms
+import org.jetbrains.kotlin.platform.wasm.WasmPlatforms
 import java.io.File
 
 internal fun Platform.toTargetPlatform() = when (this) {
-    Platform.js, Platform.wasm -> JsPlatforms.defaultJsPlatform
+    @Suppress("DEPRECATION") Platform.wasm -> WasmPlatforms.unspecifiedWasmPlatform
+    Platform.wasmJs -> WasmPlatforms.wasmJs
+    Platform.wasmWasi -> WasmPlatforms.wasmWasi
+    Platform.js -> JsPlatforms.defaultJsPlatform
     Platform.common -> CommonPlatforms.defaultCommonPlatform
     Platform.native -> NativePlatforms.unspecifiedNativePlatform
     Platform.jvm -> JvmPlatforms.defaultJvmPlatform
@@ -44,48 +50,50 @@ private fun getJdkHomeFromSystemProperty(logger: DokkaLogger): File? {
 
 internal fun getLanguageVersionSettings(
     languageVersionString: String?,
-    apiVersionString: String?
+    apiVersionString: String?,
+    isMultiplatformProject: Boolean,
 ): LanguageVersionSettingsImpl {
-    val languageVersion = LanguageVersion.fromVersionString(languageVersionString) ?: LanguageVersion.LATEST_STABLE
-    val apiVersion =
-        apiVersionString?.let { ApiVersion.parse(it) } ?: ApiVersion.createByLanguageVersion(languageVersion)
+    val languageVersion = LanguageVersion.fromVersionString(languageVersionString)
+        ?: LanguageVersion.LATEST_STABLE
+    val apiVersion = apiVersionString?.let { ApiVersion.parse(it) }
+        ?: ApiVersion.createByLanguageVersion(languageVersion)
     return LanguageVersionSettingsImpl(
         languageVersion = languageVersion,
-        apiVersion = apiVersion, analysisFlags = hashMapOf(
+        apiVersion = apiVersion,
+        analysisFlags = hashMapOf(
+            AnalysisFlags.allowKotlinPackage to InternalConfiguration.allowKotlinPackage,
             // special flag for Dokka
             // force to resolve light classes (lazily by default)
-            AnalysisFlags.eagerResolveOfLightClasses to true
-        )
+            AnalysisFlags.eagerResolveOfLightClasses to true,
+        ),
+        specificFeatures = listOfNotNull(
+            if (isMultiplatformProject) LanguageFeature.MultiPlatformProjects to LanguageFeature.State.ENABLED else null
+        ).toMap()
     )
 }
 
-@OptIn(KtAnalysisApiInternals::class)
 internal fun createAnalysisSession(
     sourceSets: List<DokkaConfiguration.DokkaSourceSet>,
     logger: DokkaLogger,
-    applicationDisposable: Disposable = Disposer.newDisposable("StandaloneAnalysisAPISession.application"),
     projectDisposable: Disposable = Disposer.newDisposable("StandaloneAnalysisAPISession.project"),
     isSampleProject: Boolean = false
 ): KotlinAnalysis {
-    val sourcesModule = mutableMapOf<DokkaConfiguration.DokkaSourceSet, KtSourceModule>()
+    val sourcesModule = mutableMapOf<DokkaConfiguration.DokkaSourceSet, KaSourceModule>()
+    val isMultiplatformProject = sourceSets.any { it.analysisPlatform != Platform.jvm }
 
     val analysisSession = buildStandaloneAnalysisAPISession(
-        applicationDisposable = applicationDisposable,
         projectDisposable = projectDisposable,
-        withPsiDeclarationFromBinaryModuleProvider = false
     ) {
-        registerProjectService(KtLifetimeTokenProvider::class.java, KtAlwaysAccessibleLifetimeTokenProvider())
-
         val sortedSourceSets = topologicalSortByDependantSourceSets(sourceSets, logger)
 
-        val sourcesModuleBySourceSetId = mutableMapOf<DokkaSourceSetID, KtSourceModule>()
+        val sourcesModuleBySourceSetId = mutableMapOf<DokkaSourceSetID, KaSourceModule>()
 
         buildKtModuleProvider {
             val jdkModule = getJdkHomeFromSystemProperty(logger)?.let { jdkHome ->
                 buildKtSdkModule {
                     this.platform = Platform.jvm.toTargetPlatform()
                     addBinaryRootsFromJdkHome(jdkHome.toPath(), isJre = true)
-                    sdkName = "JDK"
+                    libraryName = "JDK"
                 }
             }
 
@@ -102,7 +110,10 @@ internal fun createAnalysisSession(
                     jdkModule?.let { addRegularDependency(it) }
                 }
                 sourceSet.dependentSourceSets.forEach {
-                    addRegularDependency(
+                    /**
+                     * @see org.jetbrains.kotlin.analysis.api.projectStructure.KaModule.directDependsOnDependencies
+                     */
+                    addDependsOnDependency(
                         sourcesModuleBySourceSetId[it]
                             ?: error("There is no source module for $it")
                     )
@@ -112,14 +123,22 @@ internal fun createAnalysisSession(
             for (sourceSet in sortedSourceSets) {
                 val targetPlatform = sourceSet.analysisPlatform.toTargetPlatform()
                 val sourceModule = buildKtSourceModule {
-                    languageVersionSettings =
-                        getLanguageVersionSettings(sourceSet.languageVersion, sourceSet.apiVersion)
+                    languageVersionSettings = getLanguageVersionSettings(
+                        languageVersionString = sourceSet.languageVersion,
+                        apiVersionString = sourceSet.apiVersion,
+                        isMultiplatformProject = isMultiplatformProject,
+                    )
                     platform = targetPlatform
                     moduleName = "<module ${sourceSet.displayName}>"
-                    if (isSampleProject)
+
+                    // can be removed after https://youtrack.jetbrains.com/issue/KT-81107 is implemented (see #4266)
+                    // here we mimic the logic, which happens inside AA during building KaModule, but we follow symlinks
+                    // https://github.com/JetBrains/kotlin/blob/dcd24449718cba21bd86428e5cddb9b25e5612af/analysis/analysis-api-standalone/src/org/jetbrains/kotlin/analysis/project/structure/builder/KaSourceModuleBuilder.kt#L80
+                    if (isSampleProject) {
                         addSourceRoots(sourceSet.samples.map { it.toPath() })
-                    else
+                    } else {
                         addSourceRoots(sourceSet.sourceRoots.map { it.toPath() })
+                    }
                     addModuleDependencies(
                         sourceSet,
                     )
@@ -132,7 +151,11 @@ internal fun createAnalysisSession(
                 ?: Platform.common.toTargetPlatform()
         }
     }
-    return KotlinAnalysis(sourcesModule, analysisSession, applicationDisposable, projectDisposable)
+
+    // the application environment exists only once the session has been built
+    registerJavaPsiExtensionPoints(projectDisposable)
+
+    return KotlinAnalysis(sourcesModule, analysisSession, projectDisposable)
 }
 
 private enum class State {
@@ -148,8 +171,8 @@ internal fun topologicalSortByDependantSourceSets(
     val result = mutableListOf<DokkaConfiguration.DokkaSourceSet>()
 
     val verticesAssociatedWithState = sourceSets.associateWithTo(mutableMapOf()) { State.UNVISITED }
-    fun dfs(souceSet: DokkaConfiguration.DokkaSourceSet) {
-        when (verticesAssociatedWithState[souceSet]) {
+    fun dfs(sourceSet: DokkaConfiguration.DokkaSourceSet) {
+        when (verticesAssociatedWithState[sourceSet]) {
             State.VISITED -> return
             State.VISITING -> {
                 logger.error("Detected cycle in source set graph")
@@ -158,15 +181,17 @@ internal fun topologicalSortByDependantSourceSets(
 
             else -> {
                 val dependentSourceSets =
-                    souceSet.dependentSourceSets.mapNotNull { dependentSourceSetId ->
-                        sourceSets.find { it.sourceSetID == dependentSourceSetId }
-                        // just skip
-                            ?: null.also { logger.error("Unknown source set Id $dependentSourceSetId in dependencies of ${souceSet.sourceSetID}") }
+                    sourceSet.dependentSourceSets.mapNotNull { dependentSourceSetId ->
+                        sourceSets.find { it.sourceSetID == dependentSourceSetId } ?: run {
+                            logger.error("Cannot find source set with id $dependentSourceSetId")
+                            null
+                        }
+
                     }
-                verticesAssociatedWithState[souceSet] = State.VISITING
+                verticesAssociatedWithState[sourceSet] = State.VISITING
                 dependentSourceSets.forEach(::dfs)
-                verticesAssociatedWithState[souceSet] = State.VISITED
-                result += souceSet
+                verticesAssociatedWithState[sourceSet] = State.VISITED
+                result += sourceSet
             }
         }
     }

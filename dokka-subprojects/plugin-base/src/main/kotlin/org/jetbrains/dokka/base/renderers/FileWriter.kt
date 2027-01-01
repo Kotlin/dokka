@@ -1,5 +1,5 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 package org.jetbrains.dokka.base.renderers
@@ -29,7 +29,7 @@ public class FileWriter(
             val dir = Paths.get(root.absolutePath, path.dropLastWhile { it != '/' }).toFile()
             withContext(Dispatchers.IO) {
                 dir.mkdirsOrFail()
-                Files.write(Paths.get(root.absolutePath, "$path$ext"), text.lines())
+                Paths.get(root.absolutePath, "$path$ext").toFile().writeText(text)
             }
         } catch (e: Throwable) {
             context.logger.error("Failed to write $this. ${e.message}")

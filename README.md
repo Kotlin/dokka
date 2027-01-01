@@ -2,9 +2,10 @@
 
 [![Kotlin Beta](https://kotl.in/badges/beta.svg)](https://kotlinlang.org/docs/components-stability.html)
 [![JetBrains official project](https://jb.gg/badges/official.svg)](https://github.com/JetBrains#jetbrains-on-github)
-[![Maven Central](https://img.shields.io/maven-central/v/org.jetbrains.dokka/org.jetbrains.dokka.gradle.plugin?label=MavenCentral&logo=apache-maven)](https://search.maven.org/artifact/org.jetbrains.dokka/org.jetbrains.dokka.gradle.plugin)
+[![Maven Central](https://img.shields.io/maven-central/v/org.jetbrains.dokka/dokka-gradle-plugin?label=MavenCentral&logo=apache-maven)](https://central.sonatype.com/artifact/org.jetbrains.dokka/dokka-gradle-plugin)
 [![Gradle Plugin](https://img.shields.io/gradle-plugin-portal/v/org.jetbrains.dokka?label=Gradle&logo=gradle)](https://plugins.gradle.org/plugin/org.jetbrains.dokka)
-[![License](https://img.shields.io/github/license/Kotlin/dokka.svg)](LICENSE)
+[![License](https://img.shields.io/github/license/Kotlin/dokka.svg)](LICENSE.txt)
+[![Revved up by Develocity](https://img.shields.io/badge/Revved%20up%20by-Develocity-06A0CE?logo=Gradle&labelColor=02303A)](https://develocity.jetbrains.com/scans?search.rootProjectNames=dokka)
 
 Dokka is an API documentation engine for Kotlin.
 
@@ -19,9 +20,9 @@ Some libraries that use Dokka for their API reference documentation:
 
 * [kotlinx.coroutines](https://kotlinlang.org/api/kotlinx.coroutines/kotlinx-coroutines-core/kotlinx.coroutines/)
 * [Bitmovin](https://cdn.bitmovin.com/player/android/3/docs/index.html)
-* [Hexagon](https://hexagonkt.com/api/index.html)
+* [Hexagon](https://hexagontk.com/stable/api/)
 * [Ktor](https://api.ktor.io/)
-* [OkHttp](https://square.github.io/okhttp/5.x/okhttp/okhttp3/)
+* [OkHttp](https://lysine.dev/okhttp/5.x/okhttp/okhttp3/)
 * [Gradle](https://docs.gradle.org/current/kotlin-dsl/index.html)
 
 You can run Dokka using [Gradle](https://kotlinlang.org/docs/dokka-gradle.html), 
@@ -43,7 +44,7 @@ Apply the Gradle plugin for Dokka in the root build script of your project:
 
 ```kotlin
 plugins {
-    id("org.jetbrains.dokka") version "1.9.10"
+    id("org.jetbrains.dokka") version "2.3.1"
 }
 ```
 
@@ -65,7 +66,7 @@ Apply Gradle plugin for Dokka in the root project:
 
 ```groovy
 plugins {
-    id 'org.jetbrains.dokka' version '1.9.10'
+    id 'org.jetbrains.dokka' version '2.3.1'
 }
 ```
 
@@ -99,7 +100,7 @@ Add the Dokka Maven plugin to the `plugins` section of your POM file:
         <plugin>
             <groupId>org.jetbrains.dokka</groupId>
             <artifactId>dokka-maven-plugin</artifactId>
-            <version>1.9.10</version>
+            <version>2.3.1</version>
             <executions>
                 <execution>
                     <phase>pre-site</phase>
@@ -130,15 +131,15 @@ to learn how to use it.
 ### Android
 
 In addition to applying and configuring Dokka, you can apply Dokka's 
-[Android documentation plugin](plugins/android-documentation), which aims to improve documentation experience on the 
-Android platform:
+[Android documentation plugin](dokka-subprojects/plugin-android-documentation/README.md),
+which aims to improve documentation experience on the Android platform:
 
 <details open>
 <summary>Gradle Kotlin DSL</summary>
 
 ```kotlin
 dependencies {
-    dokkaPlugin("org.jetbrains.dokka:android-documentation-plugin:1.9.10")
+    dokkaPlugin("org.jetbrains.dokka:android-documentation-plugin:2.3.1")
 }
 ```
 
@@ -149,7 +150,7 @@ dependencies {
 
 ```groovy
 dependencies {
-    dokkaPlugin 'org.jetbrains.dokka:android-documentation-plugin:1.9.10'
+    dokkaPlugin 'org.jetbrains.dokka:android-documentation-plugin:2.3.1'
 }
 ```
 
@@ -168,7 +169,7 @@ dependencies {
             <plugin>
                 <groupId>org.jetbrains.dokka</groupId>
                 <artifactId>android-documentation-plugin</artifactId>
-                <version>1.9.10</version>
+                <version>2.3.1</version>
             </plugin>
         </dokkaPlugins>
     </configuration>
@@ -215,11 +216,14 @@ implement plugins for missing or very specific features that are not provided ou
 Learn more about Dokka plugins and their configuration in [Dokka plugins](https://kotlinlang.org/docs/dokka-plugins.html).
 
 If you want to learn how to develop Dokka plugins, see
-[Developer guides](https://kotlin.github.io/dokka/1.9.10/developer_guide/introduction/).
+[Developer guides](https://kotlin.github.io/dokka/2.3.1/developer_guide/introduction/).
+
+Dokka allows you to extend its functionality by [configuring custom plugins](https://github.com/Kotlin/dokka/blob/ae3840edb4e4afd7b3e3768a5fddfe8ec0e08f31/examples/gradle-v2/custom-dokka-plugin-example/demo-library/build.gradle.kts),
+which enable additional processing or modifications to the documentation generation process.
 
 ## Community
 
-Dokka has a dedicated `#dokka` channel in [Kotlin Community Slack](https://surveys.jetbrains.com/s3/kotlin-slack-sign-up)
+Dokka has a dedicated `#dokka` channel in [Kotlin Community Slack](https://kotl.in/slack)
 where you can chat about Dokka, its plugins and how to develop them, as well as get in touch with maintainers.
 
 ## Building and Contributing

@@ -37,7 +37,7 @@ Listed below are the dependencies that you need for any output format:
 | **Group**             | **Artifact**                  | **Version**    | **Link**                                                                                                                                                 |
 |-----------------------|-------------------------------|----------------|----------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `org.jetbrains.dokka` | `dokka-base`                  | %dokkaVersion% | [download](https://repo1.maven.org/maven2/org/jetbrains/dokka/dokka-base/%dokkaVersion%/dokka-base-%dokkaVersion%.jar)                                   |
-| `org.jetbrains.dokka` | `analysis-kotlin-descriptors` | %dokkaVersion% | [download](https://repo1.maven.org/maven2/org/jetbrains/dokka/analysis-kotlin-descriptors/%dokkaVersion%/analysis-kotlin-descriptors-%dokkaVersion%.jar) |
+| `org.jetbrains.dokka` | `analysis-kotlin-symbols` | %dokkaVersion% | [download](https://repo1.maven.org/maven2/org/jetbrains/dokka/analysis-kotlin-symbols/%dokkaVersion%/analysis-kotlin-symbols-%dokkaVersion%.jar) |
 
 Below are the additional dependencies that you need for [HTML](dokka-html.md) output format:
 
@@ -59,7 +59,7 @@ At the very least you need to provide the following options:
 
 ```Bash
 java -jar dokka-cli-%dokkaVersion%.jar \
-     -pluginsClasspath "./dokka-base-%dokkaVersion%.jar;./analysis-kotlin-descriptors-%dokkaVersion%.jar;./kotlinx-html-jvm-0.8.0.jar;./freemarker-2.3.31.jar" \
+     -pluginsClasspath "./dokka-base-%dokkaVersion%.jar;./analysis-kotlin-symbols-%dokkaVersion%.jar;./kotlinx-html-jvm-0.8.0.jar;./freemarker-2.3.31.jar" \
      -sourceSet "-src /home/myCoolProject/src/main/kotlin" \
      -outputDir "./dokka/html"
 ```
@@ -97,7 +97,7 @@ At the very least, you need the following JSON configuration file:
   "pluginsClasspath": [
     "./dokka-base-%dokkaVersion%.jar",
     "./kotlinx-html-jvm-0.8.0.jar",
-    "./analysis-kotlin-descriptors-%dokkaVersion%.jar",
+    "./analysis-kotlin-symbols-%dokkaVersion%.jar",
     "./freemarker-2.3.31.jar"
   ]
 }
@@ -112,7 +112,7 @@ By default, the `dokka-base` artifact contains the [HTML](dokka-html.md) output 
 All other output formats are implemented as [Dokka plugins](dokka-plugins.md). In order to use them, you have to put them
 on the plugins classpath.
 
-For example, if you want to generate documentation in the experimental [GFM](dokka-markdown.md#gfm) output format, you need to download and
+For example, if you want to generate documentation in the experimental [GFM](https://github.com/Kotlin/dokka/blob/master/dokka-subprojects/plugin-gfm/README.md) output format, you need to download and
 pass gfm-plugin's JAR ([download](https://repo1.maven.org/maven2/org/jetbrains/dokka/gfm-plugin/%dokkaVersion%/gfm-plugin-%dokkaVersion%.jar))
 into the `pluginsClasspath` configuration option.
 
@@ -140,7 +140,7 @@ Via JSON configuration:
 
 With the GFM plugin passed to `pluginsClasspath`, the CLI runner generates documentation in the GFM output format.
 
-For more information, see [Markdown](dokka-markdown.md) and [Javadoc](dokka-javadoc.md#generate-javadoc-documentation) pages.
+For more information, see [GFM](https://github.com/Kotlin/dokka/blob/8e5c63d035ef44a269b8c43430f43f5c8eebfb63/dokka-subprojects/plugin-gfm/README.md) and [Javadoc](dokka-javadoc.md#generate-javadoc-documentation) pages.
 
 ## Command line options
 
@@ -202,6 +202,7 @@ Short summary:
 | `noStdlibLink`               | Whether to generate links to the Kotlin standard library.                                                                                                                      | 
 | `noJdkLink`                  | Whether to generate links to JDK Javadocs.                                                                                                                                     | 
 | `suppressedFiles`            | Paths to files to be suppressed. Accepts multiple paths separated by semicolons.                                                                                               |
+| `suppressAnnotatedWith`      | Annotation fully qualified names (FQNs) to suppress declarations annotated with. Accepts multiple values separated by semicolons.                                              |
 | `analysisPlatform`           | Platform used for setting up analysis.                                                                                                                                         |
 | `perPackageOptions`          | List of package source set configurations in format `matchingRegexp,-deprecated,-privateApi,+warnUndocumented,+suppress;...`. Accepts multiple values separated by semicolons. |
 | `externalDocumentationLinks` | External documentation links in format `{url}^{packageListUrl}`. Accepts multiple values separated by `^^`.                                                                    |
@@ -241,7 +242,7 @@ with [all configuration options](#complete-configuration) applied at the bottom 
   "pluginsClasspath": [
     "./dokka-base-%dokkaVersion%.jar",
     "./kotlinx-html-jvm-0.8.0.jar",
-    "./analysis-kotlin-descriptors-%dokkaVersion%.jar",
+    "./analysis-kotlin-symbols-%dokkaVersion%.jar",
     "./freemarker-2.3.31.jar"
   ]
 }
@@ -270,7 +271,6 @@ with [all configuration options](#complete-configuration) applied at the bottom 
     </def>
     <def title="suppressObviousFunctions">
         <p>Whether to suppress obvious functions.</p>
-        <p>
             A function is considered to be obvious if it is:
             <list>
                 <li>
@@ -282,7 +282,6 @@ with [all configuration options](#complete-configuration) applied at the bottom 
                     <code>dataClass.componentN</code> or <code>dataClass.copy</code>.
                 </li>
             </list>
-        </p>
         <p>Default: <code>true</code></p>
     </def>
     <def title="suppressInheritedMembers">
@@ -391,6 +390,9 @@ How to configure Kotlin
       "suppressedFiles": [
         "src/main/kotlin/org/jetbrains/dokka/Suppressed.kt"
       ],
+      "suppressAnnotatedWith": [
+        "com.example.SuppressMe"
+      ],
       "sourceLinks":  [
         { "_comment": "Options are described in a separate section" }
       ],
@@ -425,7 +427,7 @@ How to configure Kotlin
         </p>
         <p>This can be configured on per-package basis.</p>
         <p>
-            Possible values:
+            Possible values:</p>
             <list>
                 <li><code>PUBLIC</code></li>
                 <li><code>PRIVATE</code></li>
@@ -433,7 +435,6 @@ How to configure Kotlin
                 <li><code>INTERNAL</code></li>
                 <li><code>PACKAGE</code></li>
             </list>
-        </p>
         <p>Default: <code>PUBLIC</code></p>
     </def>
     <def title="reportUndocumented">
@@ -510,14 +511,13 @@ How to configure Kotlin
             <a href="https://kotlinlang.org/docs/kotlin-doc.html#sample-identifier">@sample</a> environment.
         </p>
         <p>
-            Possible values:
+            Possible values:</p>
             <list>
                 <li><code>jvm</code></li>
                 <li><code>common</code></li>
                 <li><code>js</code></li>
                 <li><code>native</code></li>
             </list>
-        </p>
     </def>
     <def title="sourceRoots">
         <p>
@@ -538,6 +538,12 @@ How to configure Kotlin
     </def>
     <def title="suppressedFiles">
         <p>The files to be suppressed when generating documentation.</p>
+    </def>
+    <def title="suppressAnnotatedWith">
+        <p>A list of annotation fully qualified names (FQNs) to suppress declarations annotated with.</p>
+        <p>
+            Any declaration annotated with one of these annotations is excluded from the generated documentation.
+        </p>
     </def>
     <def title="sourceLinks">
         <p>A set of parameters for source links that is applied only for this source set.</p>
@@ -601,13 +607,12 @@ You can configure source links for all source sets together at the same time, or
             is <code>#L10</code>.
         </p>
         <p>
-            Suffixes used by popular services:
+            Suffixes used by popular services:</p>
             <list>
                 <li>GitHub: <code>#L</code></li>
                 <li>GitLab: <code>#L</code></li>
                 <li>Bitbucket: <code>#lines-</code></li>
             </list>
-        </p>
         <p>Default: empty (no suffix)</p>
     </def>
 </deflist>
@@ -742,8 +747,8 @@ Below you can see all possible configuration options applied at the same time.
       "packageListUrl": "https://docs.oracle.com/javase/8/docs/api/package-list"
     },
     {
-      "url": "https://kotlinlang.org/api/latest/jvm/stdlib/",
-      "packageListUrl": "https://kotlinlang.org/api/latest/jvm/stdlib/package-list"
+      "url": "https://kotlinlang.org/api/core/kotlin-stdlib/",
+      "packageListUrl": "https://kotlinlang.org/api/core/kotlin-stdlib/package-list"
     }
   ],
   "perPackageOptions": [
@@ -794,6 +799,9 @@ Below you can see all possible configuration options applied at the same time.
       "suppressedFiles": [
         "src/main/kotlin/org/jetbrains/dokka/Suppressed.kt"
       ],
+      "suppressAnnotatedWith": [
+        "com.example.SuppressMe"
+      ],
       "sourceLinks": [
         {
           "localDirectory": "src/main/kotlin",
@@ -807,8 +815,8 @@ Below you can see all possible configuration options applied at the same time.
           "packageListUrl": "https://docs.oracle.com/javase/8/docs/api/package-list"
         },
         {
-          "url": "https://kotlinlang.org/api/latest/jvm/stdlib/",
-          "packageListUrl": "https://kotlinlang.org/api/latest/jvm/stdlib/package-list"
+          "url": "https://kotlinlang.org/api/core/kotlin-stdlib/",
+          "packageListUrl": "https://kotlinlang.org/api/core/kotlin-stdlib/package-list"
         }
       ],
       "perPackageOptions": [
@@ -825,7 +833,7 @@ Below you can see all possible configuration options applied at the same time.
   "pluginsClasspath": [
     "./dokka-base-%dokkaVersion%.jar",
     "./kotlinx-html-jvm-0.8.0.jar",
-    "./analysis-kotlin-descriptors-%dokkaVersion%.jar",
+    "./analysis-kotlin-symbols-%dokkaVersion%.jar",
     "./freemarker-2.3.31.jar"
   ],
   "pluginsConfiguration": [

@@ -1,5 +1,5 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 package utils
@@ -15,6 +15,6 @@ internal fun TestOutputWriter.navigationHtml(): Element = contents.getValue("nav
 
 internal fun TestOutputWriter.pagesJson(): List<SearchRecord> = jacksonObjectMapper().readValue(contents.getValue("scripts/pages.json"))
 
-internal fun Elements.selectNavigationGrid(): Element {
-    return this.select("div.overview").select("span.nav-link-grid").single()
+internal fun Elements.selectTocLinkGrid(): Element {
+    return this.select(".toc--row").select(".toc--link-grid").single()
 }

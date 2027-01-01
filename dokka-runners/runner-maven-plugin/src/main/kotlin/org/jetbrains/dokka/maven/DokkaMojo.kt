@@ -1,5 +1,5 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 package org.jetbrains.dokka.maven
@@ -262,6 +262,13 @@ public abstract class AbstractDokkaMojo(
     public var suppressedFiles: List<String> = emptyList()
 
     /**
+     * A list of annotation fully qualified names (FQNs) to suppress declarations annotated with.
+     * Any declaration annotated with one of these annotations will be excluded from the generated documentation.
+     */
+    @Parameter
+    public var suppressAnnotatedWith: List<String> = emptyList()
+
+    /**
      * Set of visibility modifiers that should be documented.
      *
      * This can be used if you want to document protected/internal/private declarations,
@@ -407,6 +414,7 @@ public abstract class AbstractDokkaMojo(
             noStdlibLink = noStdlibLink,
             noJdkLink = noJdkLink,
             suppressedFiles = suppressedFiles.map(::File).toSet(),
+            suppressAnnotatedWith = suppressAnnotatedWith.toSet(),
             analysisPlatform = if (platform.isNotEmpty()) Platform.fromString(platform) else Platform.DEFAULT,
         ).let {
             it.copy(
@@ -432,9 +440,7 @@ public abstract class AbstractDokkaMojo(
             offlineMode = offlineMode,
             cacheRoot = cacheRoot?.let(::File),
             sourceSets = listOf(sourceSet),
-            // TODO [beresnev] analysis switcher
-            pluginsClasspath = getArtifactByMaven("org.jetbrains.dokka", "analysis-kotlin-descriptors", dokkaVersion) +
-                    getArtifactByMaven("org.jetbrains.dokka", "dokka-base", dokkaVersion) +
+            pluginsClasspath = getArtifactByMaven("org.jetbrains.dokka", "dokka-base", dokkaVersion) +
                     dokkaPlugins.map { getArtifactByMaven(it.groupId, it.artifactId, it.version ?: dokkaVersion) }
                         .flatten(),
             pluginsConfiguration = pluginsConfiguration.toMutableList(),

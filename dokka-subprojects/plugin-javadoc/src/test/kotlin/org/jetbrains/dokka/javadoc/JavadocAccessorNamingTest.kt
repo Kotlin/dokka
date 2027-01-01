@@ -1,5 +1,5 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 package org.jetbrains.dokka.javadoc
@@ -80,13 +80,13 @@ internal class JavadocAccessorNamingTest : AbstractJavadocTemplateMapTest() {
 
                 assertEquals(setOf(
                     "issuesFetched",
-                    "isFoo()",
+                    "isFoo",
                 ), descriptionLinks.toSet())
 
                 // Make sure that the ids from above actually exist
-                assertEquals(1, html.select("[id = isFoo()]").size)
+                assertEquals(1, html.select("[id=isFoo()]").size)
                 // Bug! Nothing in the doc has the right id
-                assertEquals(0, html.select("[id = issuesFetched]").size)
+                assertEquals(0, html.select("[id=issuesFetched]").size)
             }
         }
     }

@@ -1,5 +1,5 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 package org.jetbrains.dokka
@@ -110,6 +110,13 @@ public class GlobalArguments(args: Array<String>) : DokkaConfiguration {
                 "Accepts multiple paths separated by semicolons"
     ).delimiter(";")
 
+    public val globalSuppressAnnotatedWith: List<String> by parser.option(
+        ArgType.String,
+        fullName = "globalSuppressAnnotatedWith",
+        description = "Global list of annotation FQNs to suppress declarations annotated with. " +
+                "Accepts multiple values separated by semicolons"
+    ).delimiter(";")
+
     public val helpSourceSet: Any? by parser.option(
         ArgTypeHelpSourceSet(_moduleName),
         description = "Prints help for nested -sourceSet configuration"
@@ -117,7 +124,7 @@ public class GlobalArguments(args: Array<String>) : DokkaConfiguration {
 
     public val loggingLevel: LoggingLevel by parser.option(
         ArgType.Choice(toVariant = {
-            when (it.toUpperCase().trim()) {
+            when (it.uppercase().trim()) {
                 "DEBUG", "" -> LoggingLevel.DEBUG
                 "PROGRESS" -> LoggingLevel.PROGRESS
                 "INFO" -> LoggingLevel.INFO
@@ -163,6 +170,10 @@ public class GlobalArguments(args: Array<String>) : DokkaConfiguration {
 
         sourceSets.forEach {
             it.externalDocumentationLinks.cast<MutableSet<DokkaConfiguration.ExternalDocumentationLink>>().addAll(defaultLinks(it))
+        }
+
+        sourceSets.forEach {
+            it.suppressAnnotatedWith.cast<MutableSet<String>>().addAll(globalSuppressAnnotatedWith)
         }
     }
 }

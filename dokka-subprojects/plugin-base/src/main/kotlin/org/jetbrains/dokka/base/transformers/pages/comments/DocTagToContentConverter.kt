@@ -1,12 +1,12 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 package org.jetbrains.dokka.base.transformers.pages.comments
 
 
 import org.jetbrains.dokka.DokkaConfiguration.DokkaSourceSet
-import org.jetbrains.dokka.analysis.markdown.jb.MARKDOWN_ELEMENT_FILE_NAME
+import org.jetbrains.dokka.analysis.kotlin.markdown.MARKDOWN_ELEMENT_FILE_NAME
 import org.jetbrains.dokka.model.doc.*
 import org.jetbrains.dokka.model.properties.PropertyContainer
 import org.jetbrains.dokka.model.properties.plus
@@ -28,10 +28,10 @@ public open class DocTagToContentConverter : CommentsToContentConverter {
                 buildContent(it, dci, sourceSets, styles + newStyles, newExtras?.let { extras + it } ?: extras)
             }
 
-        fun buildTableRows(rows: List<DocTag>, newStyle: Style): List<ContentGroup> =
+        fun buildTableRows(rows: List<DocTag>): List<ContentGroup> =
             rows.flatMap {
                 @Suppress("UNCHECKED_CAST")
-                buildContent(it, dci, sourceSets, styles + newStyle, extras) as List<ContentGroup>
+                buildContent(it, dci, sourceSets, styles, extras) as List<ContentGroup>
             }
 
         fun buildHeader(level: Int) =
@@ -96,7 +96,9 @@ public open class DocTagToContentConverter : CommentsToContentConverter {
                 )
             )
             is Br -> buildNewLine()
-            is B -> buildChildren(docTag, setOf(TextStyle.Strong))
+            is B -> buildChildren(docTag, setOf(TextStyle.Bold))
+            is Strong -> buildChildren(docTag, setOf(TextStyle.Strong))
+            is Em -> buildChildren(docTag, setOf(TextStyle.Emphasis))
             is I -> buildChildren(docTag, setOf(TextStyle.Italic))
             is P -> listOf(
                 ContentGroup(
@@ -148,7 +150,7 @@ public open class DocTagToContentConverter : CommentsToContentConverter {
             is CodeInline -> listOf(
                 ContentCodeInline(
                     buildChildren(docTag),
-                    "",
+                    docTag.params.getOrDefault("lang", ""),
                     dci,
                     sourceSets.toDisplaySourceSets(),
                     styles
@@ -189,7 +191,7 @@ public open class DocTagToContentConverter : CommentsToContentConverter {
                     val body = docTag.children.filterIsInstance<TBody>().flatMap { it.children }
                     listOf(
                         ContentTable(
-                            header = buildTableRows(head.filterIsInstance<Th>(), CommentTable),
+                            header = buildTableRows(head.filterIsInstance<Tr>()),
                             caption = docTag.children.firstIsInstanceOrNull<Caption>()?.let {
                                 ContentGroup(
                                     buildContent(it, dci, sourceSets),
@@ -199,7 +201,7 @@ public open class DocTagToContentConverter : CommentsToContentConverter {
                                     extras
                                 )
                             },
-                            buildTableRows(body.filterIsInstance<Tr>(), CommentTable),
+                            buildTableRows(body.filterIsInstance<Tr>()),
                             dci,
                             sourceSets.toDisplaySourceSets(),
                             styles + CommentTable
@@ -208,9 +210,10 @@ public open class DocTagToContentConverter : CommentsToContentConverter {
                 } else {
                     listOf(
                         ContentTable(
-                            header = buildTableRows(docTag.children.filterIsInstance<Th>(), CommentTable),
+                            // Markdown tables use a Th node for the header row
+                            header = buildTableRows(docTag.children.filterIsInstance<Th>()),
                             caption = null,
-                            buildTableRows(docTag.children.filterIsInstance<Tr>(), CommentTable),
+                            buildTableRows(docTag.children.filterIsInstance<Tr>()),
                             dci,
                             sourceSets.toDisplaySourceSets(),
                             styles + CommentTable
@@ -261,6 +264,7 @@ public open class DocTagToContentConverter : CommentsToContentConverter {
             )
             is Var -> buildChildren(docTag, setOf(TextStyle.Var))
             is U -> buildChildren(docTag, setOf(TextStyle.Underlined))
+            is Mark -> buildChildren(docTag, setOf(TextStyle.Highlight))
 
             else -> buildChildren(docTag)
         }

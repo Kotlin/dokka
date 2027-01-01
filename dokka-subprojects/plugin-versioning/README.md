@@ -19,7 +19,7 @@ You can apply the versioning plugin the same way as other Dokka plugins:
 
 ```kotlin
 dependencies {
-    dokkaHtmlPlugin("org.jetbrains.dokka:versioning-plugin:1.9.10")
+    dokkaHtmlPlugin("org.jetbrains.dokka:versioning-plugin:2.3.1")
 }
 ```
 
@@ -33,7 +33,7 @@ plugin within subprojects as well as in their parent project.
 
 ```groovy
 dependencies {
-    dokkaHtmlPlugin 'org.jetbrains.dokka:versioning-plugin:1.9.10'
+    dokkaHtmlPlugin 'org.jetbrains.dokka:versioning-plugin:2.3.1'
 }
 ```
 
@@ -55,7 +55,7 @@ plugin within subprojects as well as in their parent project.
             <plugin>
                 <groupId>org.jetbrains.dokka</groupId>
                 <artifactId>versioning-plugin</artifactId>
-                <version>1.9.10</version>
+                <version>2.3.1</version>
             </plugin>
         </dokkaPlugins>
     </configuration>
@@ -68,15 +68,15 @@ plugin within subprojects as well as in their parent project.
 <summary>CLI</summary>
 
 You can find the versioning plugin's artifact on
-[mvnrepository](https://mvnrepository.com/artifact/org.jetbrains.dokka/versioning-plugin/1.9.10) or by browsing
-[maven central repository](https://repo1.maven.org/maven2/org/jetbrains/dokka/versioning-plugin/1.9.10)
+[mvnrepository](https://mvnrepository.com/artifact/org.jetbrains.dokka/versioning-plugin/2.3.1) or by browsing
+[maven central repository](https://repo1.maven.org/maven2/org/jetbrains/dokka/versioning-plugin/2.3.1)
 directly, and pass it to `pluginsClasspath`.
 
 Via command line arguments:
 
 ```Bash
-java -jar dokka-cli-1.9.10.jar \
-     -pluginsClasspath "./dokka-base-1.9.10.jar;...;./versioning-plugin-1.9.10.jar" \
+java -jar dokka-cli-2.3.1.jar \
+     -pluginsClasspath "./dokka-base-2.3.1.jar;...;./versioning-plugin-2.3.1.jar" \
      ...
 ```
 
@@ -86,9 +86,9 @@ Via JSON configuration:
 {
   ...
   "pluginsClasspath": [
-    "./dokka-base-1.9.10.jar",
+    "./dokka-base-2.3.1.jar",
     "...",
-    "./versioning-plugin-1.9.10.jar"
+    "./versioning-plugin-2.3.1.jar"
   ],
   ...
 }
@@ -109,6 +109,7 @@ The table below contains all the possible configuration options for the versioni
 | `olderVersionsDir`                   | An optional path to a parent folder that contains other documentation versions. It requires a specific directory structure. For more information, see [Directory structure](#directory-structure).     |
 | `olderVersions`                      | An optional list of paths to other documentation versions. It must point to Dokka's outputs directly. This is useful if different versions can't all be in the same directory.                         |
 | `renderVersionsNavigationOnAllPages` | An optional boolean value indicating whether to render the navigation dropdown on all pages. Set to true by default.                                                                                   |
+| `olderVersionsDirName`               | An optional folder name where other documentation versions output will be placed. In case of empty string root folder will be used instead. Set to `older` by default.                                 |
 
 #### Directory structure
 
@@ -117,10 +118,10 @@ Note that the directory passed to `olderVersionsDir` needs to follow a specific 
 ```text
 .
 └── olderVersionsDir
-    └── 1.7.10
-        ├── <dokka output>
+    ├── 1.7.10
+    │   └── <dokka output>
     └── 1.7.20
-        ├── <dokka output>
+        └── <dokka output>
 ...
 ```
 
@@ -135,7 +136,7 @@ import org.jetbrains.dokka.versioning.VersioningConfiguration
 
 buildscript {
     dependencies {
-        classpath("org.jetbrains.dokka:versioning-plugin:1.9.10")
+        classpath("org.jetbrains.dokka:versioning-plugin:2.3.1")
     }
 }
 
@@ -232,7 +233,7 @@ dokkaHtml {
 <summary>CLI</summary>
 
 ```Bash
-java -jar dokka-cli-1.9.10.jar \
+java -jar dokka-cli-2.3.1.jar \
      ...
      -pluginsConfiguration "org.jetbrains.dokka.versioning.VersioningPlugin={\"version\": \"1.5\", \"versionsOrdering\": [\"1.5\", \"1.4\", \"1.3\", \"1.2\", \"1.1\", \"alpha-2\", \"alpha-1\"], \"olderVersionsDir\": \"documentation/version\", \"olderVersions\": [\"documentation/alpha/alpha-2\", \"documentation/alpha/alpha-1\"], \"renderVersionsNavigationOnAllPages\": true}"
 
@@ -264,7 +265,7 @@ plugin to match versions and generate version navigation. If your previously gen
 file, you will need to re-generate documentation for such versions. Just adding the file will not work.
 
 The versioning plugin also bundles all other documentation versions that have been passed through `olderVersionsDir`
-and `olderVersions` configuration options by putting them inside the `older` directory.
+and `olderVersions` configuration options by putting them inside the directory passed through `olderVersionsDirName`.
 
 ## Usage example
 
@@ -281,8 +282,11 @@ The main idea behind it is the following:
 4. Once new documentation has been generated, it needs to be **copied** to somewhere accessible by the user.
    For example, GitHub pages or nginx static directories. It needs to be **copied**, not moved because Dokka will still
    need this version for future builds, otherwise there will be a gap in the archive.
-5. Once it has been safely copied, you can remove the `older` directory from the newly generated and archived version.
-   This helps reduce the overhead of each version bundling all previous versions, as these files are effectively duplicates.
+5. Once it has been safely copied,
+   you can remove the directory specified in `olderVersionsDirName`(`older` by default)
+   from the newly generated and archived version.
+   This helps reduce the overhead of each version bundling all previous versions,
+   as these files are effectively duplicates.
 
 ```kotlin
 import org.jetbrains.dokka.versioning.VersioningPlugin
@@ -290,12 +294,12 @@ import org.jetbrains.dokka.versioning.VersioningConfiguration
 
 buildscript {
     dependencies {
-        classpath("org.jetbrains.dokka:versioning-plugin:1.9.10")
+        classpath("org.jetbrains.dokka:versioning-plugin:2.3.1")
     }
 }
 
 dependencies {
-    dokkaPlugin("org.jetbrains.dokka:versioning-plugin:1.9.10")
+    dokkaPlugin("org.jetbrains.dokka:versioning-plugin:2.3.1")
 }
 
 tasks.dokkaHtml {

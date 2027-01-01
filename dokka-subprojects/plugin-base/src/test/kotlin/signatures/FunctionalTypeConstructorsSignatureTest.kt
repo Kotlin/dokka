@@ -1,5 +1,5 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 package signatures
@@ -7,10 +7,7 @@ package signatures
 import org.jetbrains.dokka.DokkaConfiguration
 import org.jetbrains.dokka.base.testApi.testRunner.BaseAbstractTest
 import org.jetbrains.dokka.jdk
-import utils.A
-import utils.Span
-import utils.TestOutputWriterPlugin
-import utils.match
+import utils.*
 import kotlin.test.Ignore
 import kotlin.test.Test
 
@@ -120,6 +117,25 @@ class FunctionalTypeConstructorsSignatureTest : BaseAbstractTest() {
                 writerPlugin.writer.renderedContent("root/example/index.html").firstSignature().match(
                     "val ", A("nF"), ": (param: ", A("Int"), ") -> ", A("String"),
                         ignoreSpanWithTokenStyle = true
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `kotlin syntactic sugar function with explicit the @ParameterName annotation`() {
+        val source = source("val nF:  (@ParameterName(name=\"param\") Int) -> String = { _ -> \"\" }\n")
+        val writerPlugin = TestOutputWriterPlugin()
+
+        testInline(
+            source,
+            configuration,
+            pluginOverrides = listOf(writerPlugin)
+        ) {
+            renderingStage = { _, _ ->
+                writerPlugin.writer.renderedContent("root/example/index.html").firstSignature().match(
+                    "val ", A("nF"), ": (param: ", Span(Wbr, ") "), A("Int"), ") -> ", A("String"),
+                    ignoreSpanWithTokenStyle = true
                 )
             }
         }
@@ -258,11 +274,12 @@ class FunctionalTypeConstructorsSignatureTest : BaseAbstractTest() {
         }
     }
 
+    @OnlyJavaSymbols("#3611 - do not show open for Java fields")
     @Test
     fun `java with java function`() {
         val source = """
-            |/src/main/kotlin/test/JavaClass.java
-            |package example
+            |/src/example/JavaClass.java
+            |package example;
             |
             |public class JavaClass {
             |    public java.util.function.Function<Integer, String> javaFunction = null;
@@ -277,18 +294,20 @@ class FunctionalTypeConstructorsSignatureTest : BaseAbstractTest() {
         ) {
             renderingStage = { _, _ ->
                 writerPlugin.writer.renderedContent("root/example/-java-class/index.html").lastSignature().match(
-                    "open var ", A("javaFunction"), ": (", A("Integer"), ") -> ", A("String"),
+                    // open is wrong - AA works fine here
+                    "var ", A("javaFunction"), ": (", A("Integer"), ") -> ", A("String"),
                         ignoreSpanWithTokenStyle = true
                 )
             }
         }
     }
 
+    @OnlyJavaSymbols("#3611 - do not show open for Java fields")
     @Test
     fun `java with kotlin function`() {
         val source = """
-            |/src/main/kotlin/test/JavaClass.java
-            |package example
+            |/src/example/JavaClass.java
+            |package example;
             |
             |public class JavaClass {
             |    public kotlin.jvm.functions.Function1<Integer, String> kotlinFunction = null;
@@ -303,8 +322,29 @@ class FunctionalTypeConstructorsSignatureTest : BaseAbstractTest() {
         ) {
             renderingStage = { _, _ ->
                 writerPlugin.writer.renderedContent("root/example/-java-class/index.html").lastSignature().match(
-                    "open var ", A("kotlinFunction"), ": (", A("Integer"), ") -> ", A("String"),
+                    "var ", A("kotlinFunction"), ": (", A("Integer"), ") -> ", A("String"),
                         ignoreSpanWithTokenStyle = true
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `lambda with context parameters`() {
+        val source = source("fun simpleFun(a: context(String, Double) Boolean.(Int) -> String): String = \"Celebrimbor\"")
+        val writerPlugin = TestOutputWriterPlugin()
+
+        testInline(
+            source,
+            configuration,
+            pluginOverrides = listOf(writerPlugin)
+        ) {
+            renderingStage = { _, _ ->
+                writerPlugin.writer.renderedContent("root/example/simple-fun.html").firstSignature().match(
+                    "fun ", A("simpleFun"), "(", Parameters(
+                        Parameter("a: context(", A("String"), ", ", A("Double"), ") ", A("Boolean"), ".(", A("Int"), ") -> ", A("String")),
+                    ),"): ", A("String"),
+                    ignoreSpanWithTokenStyle = true
                 )
             }
         }

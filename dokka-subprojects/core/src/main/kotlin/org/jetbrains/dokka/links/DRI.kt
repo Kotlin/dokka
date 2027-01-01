@@ -1,13 +1,15 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 package org.jetbrains.dokka.links
 
+import org.jetbrains.dokka.ExperimentalDokkaApi
 import com.fasterxml.jackson.annotation.JsonTypeInfo
 import com.fasterxml.jackson.annotation.JsonTypeInfo.Id.CLASS
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.module.kotlin.readValue
+import kotlin.collections.List
 
 /**
  * [DRI] stands for DokkaResourceIdentifier
@@ -84,9 +86,95 @@ public val DRI.sureClassNames: String
 public data class Callable(
     val name: String,
     val receiver: TypeReference? = null,
-    val params: List<TypeReference>
+    val params: List<TypeReference>,
+    @property:ExperimentalDokkaApi
+    val contextParameters: List<TypeReference> = emptyList(),
+    val isProperty: Boolean = false,
+    /**
+     * Distinguishes callables that do not have an instance receiver from instance ones.
+     *
+     * `true` for:
+     * - Java static methods/fields
+     * - Enum synthetic declarations (`values`, `valueOf`, `entries`)
+     * - Kotlin companion-block members (see [KEEP-0449](https://github.com/Kotlin/KEEP/blob/main/proposals/KEEP-0449-companions-block-extension.md))
+     * - Kotlin companion extensions (see [KEEP-0449](https://github.com/Kotlin/KEEP/blob/main/proposals/KEEP-0449-companions-block-extension.md))
+     *
+     * @see org.jetbrains.dokka.model.IsCompanion
+     */
+    @property:ExperimentalDokkaApi
+    val isCompanion: Boolean = false,
 ) {
-    public fun signature(): String = "${receiver?.toString().orEmpty()}#${params.joinToString("#")}"
+    init {
+        if (isProperty) require(
+            params.isEmpty(),
+            { "Callable $name is property, but has the following parameters: $params" })
+
+    }
+
+    @Deprecated("Binary compatibility", level = DeprecationLevel.HIDDEN)
+    public constructor(
+        name: String,
+        receiver: TypeReference? = null,
+        params: List<TypeReference>
+    ) : this(name, receiver, params, emptyList())
+
+    @Deprecated("Binary compatibility", level = DeprecationLevel.HIDDEN)
+    public fun copy(
+        name: String = this.name,
+        receiver: TypeReference? = this.receiver,
+        params: List<TypeReference> = this.params
+    ): Callable = Callable(name, receiver, params)
+
+    @Deprecated("Binary compatibility", level = DeprecationLevel.HIDDEN)
+    public constructor(
+        name: String,
+        receiver: TypeReference? = null,
+        params: List<TypeReference>,
+        contextParameters: List<TypeReference>,
+    ) : this(name, receiver, params, contextParameters)
+
+    @Deprecated("Binary compatibility", level = DeprecationLevel.HIDDEN)
+    public fun copy(
+        name: String = this.name,
+        receiver: TypeReference? = this.receiver,
+        params: List<TypeReference> = this.params,
+        contextParameters: List<TypeReference>
+    ): Callable = Callable(name, receiver, params, contextParameters)
+
+    @Deprecated("Binary compatibility", level = DeprecationLevel.HIDDEN)
+    public constructor(
+        name: String,
+        receiver: TypeReference? = null,
+        params: List<TypeReference>,
+        contextParameters: List<TypeReference>,
+        isProperty: Boolean,
+    ) : this(name, receiver, params, contextParameters, isProperty, isCompanion = false)
+
+    @Deprecated("Binary compatibility", level = DeprecationLevel.HIDDEN)
+    public fun copy(
+        name: String = this.name,
+        receiver: TypeReference? = this.receiver,
+        params: List<TypeReference> = this.params,
+        contextParameters: List<TypeReference>,
+        isProperty: Boolean,
+    ): Callable = Callable(name, receiver, params, contextParameters, isProperty, isCompanion = false)
+
+    public fun signature(): String {
+        /**
+         * Compatibility with [signature] without context parameters must be preserved,
+         * as package-list (e.g. `DefaultExternalLocationProvider` in the base plugin) and unit tests
+         * rely on `dri.toString`.
+         *
+         * The `static` marker is appended only when [isCompanion] is `true` to preserve the existing
+         * signature of regular instance callables.
+         */
+        val contextParameters = @OptIn(ExperimentalDokkaApi::class) contextParameters
+        val base = if (contextParameters.isNotEmpty())
+            "${contextParameters.joinToString("#")}#${receiver?.toString().orEmpty()}#${params.joinToString("#")}"
+        else
+            "${receiver?.toString().orEmpty()}#${params.joinToString("#")}"
+        return if (@OptIn(ExperimentalDokkaApi::class) isCompanion) "$base/companion" else base
+    }
 
     public companion object
 }
@@ -100,7 +188,29 @@ public data class JavaClassReference(val name: String) : TypeReference() {
     override fun toString(): String = name
 }
 
-public data class TypeParam(val bounds: List<TypeReference>) : TypeReference()
+public data class TypeParam(
+    val bounds: List<TypeReference>,
+    val name: String,
+) : TypeReference() {
+
+    @Deprecated("Binary compatibility", level = DeprecationLevel.HIDDEN)
+    public constructor(
+        bounds: List<TypeReference>,
+    ) : this(bounds, "")
+
+
+    @Deprecated("Binary compatibility", level = DeprecationLevel.HIDDEN)
+    public fun copy(
+        bounds: List<TypeReference>
+    ): TypeParam = copy(bounds = bounds, name = name)
+
+    /**
+     * Custom `toString` with no `name` parameter to keep compatibility of
+     * `DRI.toString` calls used in package-lists and HTML rendering
+     */
+    override fun toString(): String = "TypeParam(bounds=${bounds})"
+}
+
 
 public data class TypeConstructor(
     val fullyQualifiedName: String,
@@ -116,6 +226,10 @@ public data class RecursiveType(val rank: Int): TypeReference() {
 
 public data class Nullable(val wrapped: TypeReference) : TypeReference() {
     override fun toString(): String = "$wrapped?"
+}
+
+public data class Vararg(val elementType: TypeReference) : TypeReference() {
+    override fun toString(): String = "vararg($elementType)"
 }
 
 public object StarProjection : TypeReference() {
@@ -139,8 +253,14 @@ public data class PointingToCallableParameters(val parameterIndex: Int) : DriTar
     override fun toString(): String = "PointingToCallableParameters($parameterIndex)"
 }
 
-public fun DriTarget.nextTarget(): DriTarget = when (this) {
+@ExperimentalDokkaApi
+public data class PointingToContextParameters(val parameterIndex: Int) : DriTarget() {
+    override fun toString(): String = "PointingToContextParameters($parameterIndex)"
+}
+
+public fun DriTarget.nextTarget(): DriTarget = @OptIn(ExperimentalDokkaApi::class) when (this) {
     is PointingToGenericParameters -> PointingToGenericParameters(this.parameterIndex + 1)
     is PointingToCallableParameters -> PointingToCallableParameters(this.parameterIndex + 1)
-    else -> this
+    is PointingToContextParameters -> PointingToCallableParameters(this.parameterIndex + 1)
+    is PointingToDeclaration -> this
 }

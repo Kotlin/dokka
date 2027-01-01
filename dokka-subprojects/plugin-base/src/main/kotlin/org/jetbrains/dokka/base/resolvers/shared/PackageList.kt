@@ -1,10 +1,11 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 package org.jetbrains.dokka.base.resolvers.shared
 
 import java.net.URL
+import java.util.concurrent.ConcurrentHashMap
 
 public typealias Module = String
 
@@ -14,14 +15,20 @@ public data class PackageList(
     val locations: Map<String, String>,
     val url: URL
 ) {
-    val packages: Set<String>
-        get() = modules.values.flatten().toSet()
-
-    public fun moduleFor(packageName: String): Module? {
-        return modules.asSequence()
-            .filter { it.value.contains(packageName) }
-            .firstOrNull()?.key
+    private val moduleByPackage: Map<String, Module> by lazy {
+        mutableMapOf<String, Module>().apply {
+            modules.forEach { (module, packages) ->
+                packages.forEach { pkg ->
+                    // if multiple modules have the same package (split-package), store the first module.
+                    if (!containsKey(pkg)) put(pkg, module)
+                }
+            }
+        }
     }
+
+    val packages: Set<String> get() = moduleByPackage.keys
+
+    public fun moduleFor(packageName: String): Module? = moduleByPackage[packageName]
 
     public companion object {
         public const val PACKAGE_LIST_NAME: String = "package-list"
@@ -29,10 +36,42 @@ public data class PackageList(
         public const val DOKKA_PARAM_PREFIX: String = "\$dokka"
         public const val SINGLE_MODULE_NAME: String = ""
 
+        private val cache: ConcurrentHashMap<Pair<URL, Int>, PackageList> = ConcurrentHashMap()
+
+        public fun clearCache() {
+            cache.clear()
+        }
+
+        /**
+         * During the Dokka execution pipeline, usually, there exists only several instances of `PackageList`.
+         * Those are created to resolve links to external documentation, or in the case of multi-module documentation
+         * to resolve links to other modules.
+         * But because of the way Dokka works, it calls `PackageList.load` multiple times with the same URL.
+         * This causes downloading the same file again and again.
+         *
+         * So to avoid unnecessary computations and save a lot of CPU resources, we cache it.
+         *
+         * [clearCache] is used to clear the cache.
+         * It is called via [org.jetbrains.dokka.renderers.PostAction] in both single and multi-module [org.jetbrains.dokka.generation.Generation] pipelines
+         */
         public fun load(url: URL, jdkVersion: Int, offlineMode: Boolean = false): PackageList? {
             if (offlineMode && url.protocol.toLowerCase() != "file")
                 return null
 
+            return cache.getOrPut(url to jdkVersion) {
+                // we cache nothing on failure (when `download` returns null)
+                download(url, jdkVersion) ?: return null
+            }
+        }
+
+        internal fun loadWithoutCache(url: URL, jdkVersion: Int, offlineMode: Boolean = false): PackageList? {
+            if (offlineMode && url.protocol.toLowerCase() != "file")
+                return null
+
+            return download(url, jdkVersion)
+        }
+
+        private fun download(url: URL, jdkVersion: Int): PackageList? {
             val packageListStream = runCatching { url.readContent() }.onFailure {
                 println("Failed to download package-list from $url, this might suggest that remote resource is not available," +
                         " module is empty or dokka output got corrupted")

@@ -1,5 +1,5 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 package org.jetbrains.dokka.javadoc.renderer
@@ -129,6 +129,7 @@ internal class JavadocContentToTemplateMapTranslator(
             "inlineParameters" to node.parameters.joinToString { renderInlineParameter(it) },
             "returnTagContent" to htmlForContentNodes(node.returnTagContent, contextNode),
             "sinceTagContent" to node.sinceTagContent.map { htmlForContentNodes(it, contextNode) },
+            "throwsTags" to node.extra[JavadocThrowsExtra]?.throwsTags.orEmpty().map { templateMapForThrowsNode(it) },
             "anchorLink" to node.getAnchor(),
             "signature" to templateMapForSignatureNode(node.signature),
             "name" to node.name
@@ -139,7 +140,7 @@ internal class JavadocContentToTemplateMapTranslator(
                 "constructors" to node.constructors.map { templateMapForFunctionNode(it) },
                 "signature" to templateMapForSignatureNode(node.signature),
                 "methods" to templateMapForClasslikeMethods(node.methods),
-                "classlikeDocumentation" to htmlForContentNodes(node.description, node),
+                "classlikeDocumentation" to htmlForContentNodes(node.description, contextNode),
                 "entries" to node.entries.map { templateMapForEntryNode(it) },
                 "properties" to node.properties.map { templateMapForPropertyNode(it) },
                 "classlikes" to node.classlikes.map { templateMapForNestedClasslikeNode(it) },
@@ -214,6 +215,13 @@ internal class JavadocContentToTemplateMapTranslator(
                 "type" to htmlForContentNode(node.type, contextNode)
             )
 
+        private fun templateMapForThrowsNode(node: JavadocTagWrapper): TemplateMap =
+            mapOf(
+                "description" to htmlForContentNodes(node.description, contextNode).trim(),
+                "name" to node.name,
+                "type" to htmlForContentNode(node.type, contextNode)
+            )
+
         private fun templateMapForImplementedInterfaces(node: JavadocClasslikePageNode) =
             node.extra[ImplementedInterfaces]?.interfaces?.entries?.firstOrNull { it.key.analysisPlatform == Platform.jvm }?.value?.map { it.dri.displayable() } // TODO: REMOVE HARDCODED JVM DEPENDENCY
                 .orEmpty()
@@ -249,7 +257,7 @@ internal class JavadocContentToTemplateMapTranslator(
                     contextNode.children.first { (it as? JavadocClasslikePageNode)?.dri?.first() == node.dri.first() },
                     contextNode
                 ).formatToEndWithHtml(),
-                "description" to htmlForContentNodes(node.description, node)
+                "description" to htmlForContentNodes(node.description, contextNode)
             )
         }
 

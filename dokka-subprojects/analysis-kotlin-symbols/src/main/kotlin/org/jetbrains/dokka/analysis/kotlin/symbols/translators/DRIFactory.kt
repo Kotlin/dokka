@@ -1,17 +1,18 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 package org.jetbrains.dokka.analysis.kotlin.symbols.translators
 
+import com.intellij.psi.PsiMethod
+import org.jetbrains.dokka.ExperimentalDokkaApi
+import org.jetbrains.dokka.analysis.kotlin.symbols.plugin.InternalConfiguration
 import org.jetbrains.dokka.links.*
-import org.jetbrains.kotlin.analysis.api.KtAnalysisSession
+import org.jetbrains.kotlin.analysis.api.KaExperimentalApi
+import org.jetbrains.kotlin.analysis.api.KaSession
 import org.jetbrains.kotlin.analysis.api.symbols.*
-import org.jetbrains.kotlin.analysis.api.symbols.markers.KtNamedSymbol
-import org.jetbrains.kotlin.analysis.api.symbols.markers.KtSymbolKind
-import org.jetbrains.kotlin.analysis.api.symbols.markers.KtSymbolWithKind
-import org.jetbrains.kotlin.analysis.api.symbols.markers.KtSymbolWithTypeParameters
-import org.jetbrains.kotlin.analysis.api.types.KtNonErrorClassType
+import org.jetbrains.kotlin.analysis.api.symbols.markers.KaNamedSymbol
+import org.jetbrains.kotlin.analysis.api.types.*
 import org.jetbrains.kotlin.name.CallableId
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.FqName
@@ -20,95 +21,172 @@ internal fun ClassId.createDRI(): DRI = DRI(
     packageName = this.packageFqName.asString(), classNames = this.relativeClassName.asString()
 )
 
-private fun CallableId.createDRI(receiver: TypeReference?, params: List<TypeReference>): DRI = DRI(
+private fun CallableId.createDRI(
+    receiver: TypeReference?,
+    params: List<TypeReference>,
+    contextParams: List<TypeReference>,
+    isProperty: Boolean,
+    isCompanion: Boolean
+): DRI = DRI(
     packageName = this.packageName.asString(),
     classNames = this.className?.asString(),
     callable = Callable(
         this.callableName.asString(),
         params = params,
-        receiver = receiver
+        receiver = receiver,
+        contextParameters = contextParams,
+        isProperty = isProperty,
+        isCompanion = isCompanion
     )
 )
 
-internal fun getDRIFromNonErrorClassType(nonErrorClassType: KtNonErrorClassType): DRI =
-    nonErrorClassType.classId.createDRI()
-
-private val KtCallableSymbol.callableId
-    get() = this.callableIdIfNonLocal ?: throw IllegalStateException("Can not get callable Id due to it is local")
+internal fun getDRIFromClassType(classType: KaClassType): DRI =
+    classType.classId.createDRI()
 
 // because of compatibility with Dokka K1, DRI of entry is kept as non-callable
-internal fun getDRIFromEnumEntry(symbol: KtEnumEntrySymbol): DRI =
-    symbol.callableId.let {
-        DRI(
-            packageName = it.packageName.asString(),
-            classNames = it.className?.asString() + "." + it.callableName.asString(),
-        )
-    }.withEnumEntryExtra()
+internal fun getDRIFromEnumEntry(symbol: KaEnumEntrySymbol): DRI {
+    val callableId = symbol.callableId ?: throw IllegalStateException("Can not get callable Id due to it is local")
+    return DRI(
+        packageName = callableId.packageName.asString(),
+        classNames = callableId.className?.asString() + "." + callableId.callableName.asString(),
+    ).withEnumEntryExtra()
+}
 
 
-internal fun KtAnalysisSession.getDRIFromTypeParameter(symbol: KtTypeParameterSymbol): DRI {
-    val containingSymbol =
-        (symbol.getContainingSymbol() as? KtSymbolWithTypeParameters)
+@OptIn(KaExperimentalApi::class) // due to `typeParameters`
+context(_: KaSession)
+internal fun getDRIFromTypeParameter(symbol: KaTypeParameterSymbol): DRI {
+    val containingSymbol = symbol.containingSymbol
             ?: throw IllegalStateException("Containing symbol is null for type parameter")
-    val typeParameters = containingSymbol.typeParameters
+    val typeParameters = (containingSymbol as KaDeclarationSymbol).typeParameters
     val index = typeParameters.indexOfFirst { symbol.name == it.name }
     return getDRIFromSymbol(containingSymbol).copy(target = PointingToGenericParameters(index))
 }
 
-internal fun KtAnalysisSession.getDRIFromConstructor(symbol: KtConstructorSymbol): DRI =
-    (symbol.containingClassIdIfNonLocal
-        ?: throw IllegalStateException("Can not get class Id due to it is local")).createDRI().copy(
+context(_: KaSession)
+internal fun getDRIFromConstructor(symbol: KaConstructorSymbol): DRI {
+    val containingClassId =
+        symbol.containingClassId ?: throw IllegalStateException("Can not get class Id due to it is local")
+    return containingClassId.createDRI().copy(
         callable = Callable(
-            name = symbol.containingClassIdIfNonLocal?.relativeClassName?.asString() ?: "",
-            params = symbol.valueParameters.map { getTypeReferenceFrom(it.returnType) })
+            name = containingClassId.shortClassName.asString(),
+            params = symbol.valueParameters.map { getTypeReferenceFrom(it.returnType, isVararg = it.isVararg) }
+        )
     )
+}
 
-internal fun KtAnalysisSession.getDRIFromVariableLike(symbol: KtVariableLikeSymbol): DRI {
+context(_: KaSession)
+internal fun getDRIFromVariable(symbol: KaVariableSymbol): DRI {
+    val callableId = symbol.callableId ?: throw IllegalStateException("Can not get callable Id due to it is local")
+    val receiver = symbol.receiverType?.let { getTypeReferenceFrom(it) }
+    val contextParams = @OptIn(KaExperimentalApi::class) symbol.contextParameters.map { getTypeReferenceFrom(it.returnType) }
+    return callableId.createDRI(receiver, emptyList(), contextParams, true, @OptIn(KaExperimentalApi::class) symbol.isCompanion)
+}
+
+
+context(_: KaSession)
+internal fun getDRIFromFunction(symbol: KaFunctionSymbol): DRI {
+    val psi = symbol.psi
+    val params =
+        if (psi is PsiMethod && InternalConfiguration.enableExperimentalSymbolsJavaAnalysis) {
+            psi.parameterList.parameters.map { param -> JavaClassReference(param.type.canonicalText) }
+        }
+        else symbol.valueParameters.map { getTypeReferenceFrom(it.returnType, isVararg = it.isVararg) }
+
+    val contextParams =
+        @OptIn(KaExperimentalApi::class) symbol.contextParameters.map { getTypeReferenceFrom(it.returnType) }
     val receiver = symbol.receiverType?.let {
         getTypeReferenceFrom(it)
     }
-    return symbol.callableId.createDRI(receiver, emptyList())
+    return symbol.callableId?.createDRI(receiver, params, contextParams, false, @OptIn(KaExperimentalApi::class) symbol.isCompanion) ?: getDRIFromLocalFunction(symbol)
 }
 
-internal fun KtAnalysisSession.getDRIFromFunctionLike(symbol: KtFunctionLikeSymbol): DRI {
-    val params = symbol.valueParameters.map { getTypeReferenceFrom(it.returnType) }
-    val receiver = symbol.receiverType?.let {
-        getTypeReferenceFrom(it)
-    }
-    return symbol.callableIdIfNonLocal?.createDRI(receiver, params)
-        ?: getDRIFromLocalFunction(symbol)
-}
+internal fun getDRIFromClassLike(symbol: KaClassLikeSymbol): DRI =
+    symbol.classId?.createDRI() ?: throw IllegalStateException("Can not get class Id due to it is local")
 
-internal fun getDRIFromClassLike(symbol: KtClassLikeSymbol): DRI =
-    symbol.classIdIfNonLocal?.createDRI() ?: throw IllegalStateException("Can not get class Id due to it is local")
-
-internal fun getDRIFromPackage(symbol: KtPackageSymbol): DRI =
+internal fun getDRIFromPackage(symbol: KaPackageSymbol): DRI =
     DRI(packageName = symbol.fqName.asString())
 
-internal fun KtAnalysisSession.getDRIFromValueParameter(symbol: KtValueParameterSymbol): DRI {
-    val function = (symbol.getContainingSymbol() as? KtFunctionLikeSymbol)
-        ?: throw IllegalStateException("Containing symbol is null for type parameter")
-    val index = function.valueParameters.indexOfFirst { it.name == symbol.name }
-    val funDRI = getDRIFromFunctionLike(function)
-    return funDRI.copy(target = PointingToCallableParameters(index))
+context(_: KaSession)
+internal fun getDRIFromValueParameter(symbol: KaValueParameterSymbol): DRI {
+    val callable = (symbol.containingSymbol as? KaFunctionSymbol)
+        ?: throw IllegalStateException("Containing symbol is null for value parameter")
+    val index = callable.valueParameters.indexOfFirst { it.name == symbol.name }
+    val callableDri = getDRIFromSymbol(callable)
+    return callableDri.copy(target = PointingToCallableParameters(index))
 }
 
-internal fun KtAnalysisSession.getDRIFromSymbol(symbol: KtSymbol): DRI =
+@OptIn(KaExperimentalApi::class)
+context(_: KaSession)
+internal fun getDRIFromContextParameter(symbol: KaContextParameterSymbol): DRI {
+    val callable = (symbol.containingSymbol as? KaCallableSymbol)
+        ?: throw IllegalStateException("Containing symbol is null for context parameter")
+    val index = callable.contextParameters.indexOfFirst { it.name == symbol.name }
+    val callableDri = when(callable) {
+        is KaVariableSymbol -> getDRIFromVariable(callable)
+        is KaFunctionSymbol -> getDRIFromFunction(callable)
+    }
+    return callableDri.copy(target = @OptIn(ExperimentalDokkaApi::class) PointingToContextParameters(index))
+}
+
+/**
+ * @return [DRI] to receiver type
+ */
+context(_: KaSession)
+internal fun getDRIFromReceiverParameter(receiverParameterSymbol: KaReceiverParameterSymbol): DRI =
+    getDRIFromReceiverType(receiverParameterSymbol.returnType)
+
+context(_: KaSession)
+private fun getDRIFromReceiverType(type: KaType): DRI {
+    return when (type) {
+        is KaClassType -> getDRIFromClassType(type)
+        is KaTypeParameterType -> getDRIFromTypeParameter(type.symbol)
+        is KaDefinitelyNotNullType -> getDRIFromReceiverType(type.original)
+        is KaErrorType -> DRI(packageName = "", classNames = "$ERROR_CLASS_NAME $type")
+        is KaDynamicType -> DRI(packageName = "", classNames = "$ERROR_CLASS_NAME $type") // prohibited by a compiler, but it's a possible input
+
+        is KaCapturedType -> throw IllegalStateException("Unexpected non-denotable type while creating DRI $type")
+        is KaFlexibleType -> throw IllegalStateException("Unexpected non-denotable type while creating DRI $type")
+        is KaIntersectionType -> throw IllegalStateException("Unexpected non-denotable type while creating DRI $type")
+        else -> throw IllegalStateException("Unexpected type while creating DRI $type")
+    }
+}
+
+context(_: KaSession)
+internal fun getDRIFromSymbol(symbol: KaSymbol): DRI =
     when (symbol) {
-        is KtEnumEntrySymbol -> getDRIFromEnumEntry(symbol)
-        is KtTypeParameterSymbol -> getDRIFromTypeParameter(symbol)
-        is KtConstructorSymbol -> getDRIFromConstructor(symbol)
-        is KtValueParameterSymbol -> getDRIFromValueParameter(symbol)
-        is KtVariableLikeSymbol -> getDRIFromVariableLike(symbol)
-        is KtFunctionLikeSymbol -> getDRIFromFunctionLike(symbol)
-        is KtClassLikeSymbol -> getDRIFromClassLike(symbol)
-        is KtPackageSymbol -> getDRIFromPackage(symbol)
+        is KaDeclarationSymbol -> @OptIn(KaExperimentalApi::class) when (symbol) {
+            is KaAnonymousFunctionSymbol -> throw NotImplementedError()
+            is KaConstructorSymbol -> getDRIFromConstructor(symbol)
+            is KaNamedFunctionSymbol -> getDRIFromFunction(symbol)
+            is KaPropertyGetterSymbol -> getDRIFromFunction(symbol)
+            is KaPropertySetterSymbol -> getDRIFromFunction(symbol)
+            is KaSamConstructorSymbol -> throw NotImplementedError()
+            is KaBackingFieldSymbol -> throw NotImplementedError()
+            is KaEnumEntrySymbol -> getDRIFromEnumEntry(symbol)
+            is KaJavaFieldSymbol -> getDRIFromVariable(symbol)
+            is KaLocalVariableSymbol -> throw NotImplementedError()
+            is KaContextParameterSymbol -> getDRIFromContextParameter(symbol)
+            is KaReceiverParameterSymbol -> getDRIFromReceiverParameter(symbol)
+            is KaValueParameterSymbol -> getDRIFromValueParameter(symbol)
+            is KaKotlinPropertySymbol -> getDRIFromVariable(symbol)
+            is KaSyntheticJavaPropertySymbol -> getDRIFromVariable(symbol)
+            is KaClassInitializerSymbol -> throw NotImplementedError()
+            is KaAnonymousObjectSymbol -> throw NotImplementedError()
+            is KaNamedClassSymbol -> getDRIFromClassLike(symbol)
+            is KaTypeAliasSymbol -> getDRIFromClassLike(symbol)
+            is KaTypeParameterSymbol -> getDRIFromTypeParameter(symbol)
+            is KaDestructuringDeclarationSymbol -> throw NotImplementedError()
+            is KaScriptSymbol -> throw NotImplementedError()
+        }
+        is KaPackageSymbol -> getDRIFromPackage(symbol)
         else -> throw IllegalStateException("Unknown symbol while creating DRI $symbol")
     }
 
-private fun KtAnalysisSession.getDRIFromNonCallablePossibleLocalSymbol(symbol: KtSymbol): DRI {
-    if ((symbol as? KtSymbolWithKind)?.symbolKind == KtSymbolKind.LOCAL) {
-        return symbol.getContainingSymbol()?.let { getDRIFromNonCallablePossibleLocalSymbol(it) }
+context(_: KaSession)
+private fun getDRIFromNonCallablePossibleLocalSymbol(symbol: KaSymbol): DRI {
+    if (symbol.location == KaSymbolLocation.LOCAL) {
+        return symbol.containingSymbol?.let { getDRIFromNonCallablePossibleLocalSymbol(it) }
             ?: throw IllegalStateException("Can't get containing symbol for local symbol")
     }
     return getDRIFromSymbol(symbol)
@@ -118,16 +196,17 @@ private fun KtAnalysisSession.getDRIFromNonCallablePossibleLocalSymbol(symbol: K
  * Currently, it's used only for functions from enum entry,
  * For its members: `memberSymbol.callableIdIfNonLocal=null`
  */
-private fun KtAnalysisSession.getDRIFromLocalFunction(symbol: KtFunctionLikeSymbol): DRI {
+context(_: KaSession)
+private fun getDRIFromLocalFunction(symbol: KaFunctionSymbol): DRI {
     /**
      * A function is inside local object
      */
-    val containingSymbolDRI = symbol.getContainingSymbol()?.let { getDRIFromNonCallablePossibleLocalSymbol(it) }
+    val containingSymbolDRI = symbol.containingSymbol?.let { getDRIFromNonCallablePossibleLocalSymbol(it) }
         ?: throw IllegalStateException("Can't get containing symbol for local function")
     return containingSymbolDRI.copy(
         callable = Callable(
-            (symbol as? KtNamedSymbol)?.name?.asString() ?: "",
-            params = symbol.valueParameters.map { getTypeReferenceFrom(it.returnType) },
+            (symbol as? KaNamedSymbol)?.name?.asString() ?: "",
+            params = symbol.valueParameters.map { getTypeReferenceFrom(it.returnType, isVararg = it.isVararg) },
             receiver = symbol.receiverType?.let {
                 getTypeReferenceFrom(it)
             }
@@ -141,4 +220,3 @@ internal fun getClassIdFromDRI(dri: DRI) = ClassId(
     FqName(dri.classNames ?: throw IllegalStateException("DRI must have `classNames` to get ClassID")),
     false
 )
-

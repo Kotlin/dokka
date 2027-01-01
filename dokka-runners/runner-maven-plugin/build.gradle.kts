@@ -1,8 +1,11 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 import dokkabuild.overridePublicationArtifactId
+import dokkabuild.tasks.MvnExec
+import org.gradle.api.attributes.Bundling.BUNDLING_ATTRIBUTE
+import org.gradle.api.attributes.Bundling.SHADOWED
 
 plugins {
     id("dokkabuild.kotlin-jvm")
@@ -15,7 +18,14 @@ overridePublicationArtifactId("dokka-maven-plugin")
 
 dependencies {
     // this version is required, so that it will be available in the POM of plugin
+    implementation("org.jetbrains.dokka:analysis-kotlin-symbols:$version") {
+        attributes {
+            attribute(BUNDLING_ATTRIBUTE, project.objects.named(SHADOWED))
+        }
+    }
     implementation("org.jetbrains.dokka:dokka-core:$version")
+    // at runtime, the stdlib from analysis-kotlin-symbols should be used
+    compileOnly(libs.kotlin.stdlib)
 
     implementation(libs.apacheMaven.core)
     implementation(libs.apacheMaven.pluginApi)
@@ -29,103 +39,105 @@ val generatePom by tasks.registering(Sync::class) {
     description = "Generate pom.xml for Maven Plugin Plugin"
     group = mavenPluginTaskGroup
 
-    inputs.property("dokka_version", project.version)
+    val dokkaVersion = dokkaBuild.projectVersion
+    inputs.property("dokkaVersion", dokkaVersion)
+
+    val mavenVersion = mavenCliSetup.mavenVersion
+    inputs.property("mavenVersion", mavenVersion)
+
+    val mavenPluginToolsVersion = mavenCliSetup.mavenPluginToolsVersion
+    inputs.property("mavenPluginToolsVersion", mavenPluginToolsVersion)
 
     val pomTemplateFile = layout.projectDirectory.file("pom.template.xml")
-
-    val mavenVersion = mavenCliSetup.mavenVersion.orNull
-    val mavenPluginToolsVersion = mavenCliSetup.mavenPluginToolsVersion.orNull
 
     from(pomTemplateFile) {
         rename { it.replace(".template.xml", ".xml") }
 
         expand(
-            "mavenVersion" to mavenVersion,
-            "dokka_version" to project.version,
-            "mavenPluginToolsVersion" to mavenPluginToolsVersion,
+            "mavenVersion" to mavenVersion.get(),
+            "dokka_version" to dokkaVersion.get(),
+            "mavenPluginToolsVersion" to mavenPluginToolsVersion.get(),
         )
     }
 
     into(temporaryDir)
 }
 
-val prepareHelpMojoDir by tasks.registering(Sync::class) {
-    description = "Prepare files for generating the Maven Plugin HelpMojo"
-    group = mavenPluginTaskGroup
-
-    into(layout.buildDirectory.dir("maven-help-mojo"))
-    from(generatePom)
-}
-
-val helpMojo by tasks.registering(Exec::class) {
+val generateHelpMojo by tasks.registering(MvnExec::class) {
     description = "Generate the Maven Plugin HelpMojo"
     group = mavenPluginTaskGroup
 
-    dependsOn(tasks.installMavenBinary, prepareHelpMojoDir)
-
-    workingDir(prepareHelpMojoDir.map { it.destinationDir })
-    executable(mavenCliSetup.mvn.get())
-    args("-e", "-B", "org.apache.maven.plugins:maven-plugin-plugin:helpmojo")
-
-    outputs.dir(workingDir)
+    resources.from(generatePom)
+    arguments.addAll(
+        "org.apache.maven.plugins:maven-plugin-plugin:helpmojo"
+    )
 }
 
 val helpMojoSources by tasks.registering(Sync::class) {
     description = "Sync the HelpMojo source files into a SourceSet SrcDir"
     group = mavenPluginTaskGroup
-    from(helpMojo) {
+
+    from(generateHelpMojo) {
         eachFile {
-            // drop 2 leading directories
+            // Maven generates sources into `generated-sources/plugin/`,
+            // so drop 2 leading directories:
             relativePath = RelativePath(true, *relativePath.segments.drop(2).toTypedArray())
         }
     }
     includeEmptyDirs = false
+
     into(temporaryDir)
+
+    // this task prepares generated helpmojo _sources_, so only include source files
     include("**/*.java")
 }
 
 val helpMojoResources by tasks.registering(Sync::class) {
     description = "Sync the HelpMojo resource files into a SourceSet SrcDir"
     group = mavenPluginTaskGroup
-    from(helpMojo)
+
+    from(generateHelpMojo)
+
     into(temporaryDir)
-    include("**/**")
-    exclude("**/*.java")
+
+    // this task prepares generated helpmojo _resources_, so...
+    include("**/**")       // include everything by default
+    exclude("**/*.java")   // don't include source files
+    // `maven-plugin-help.properties` contains an absolute path: destinationDirectory.
+    // Exclude it, so that Build Cache is relocatable.
+    exclude("**/maven-plugin-help.properties")
+
+    includeEmptyDirs = false
 }
 
 sourceSets.main {
-    // use the generated HelpMojo as compilation input, so Gradle will automatically generate the mojo
+    // use the generated HelpMojo tasks as compilation input: Gradle will automatically trigger the tasks when required
     java.srcDirs(helpMojoSources)
     resources.srcDirs(helpMojoResources)
 }
 
-val preparePluginDescriptorDir by tasks.registering(Sync::class) {
-    description = "Prepare files for generating the Maven Plugin descriptor"
-    group = mavenPluginTaskGroup
-
-    into(layout.buildDirectory.dir("maven-plugin-descriptor"))
-
-    from(tasks.compileKotlin) { into("classes/java/main") }
-    from(tasks.compileJava) { into("classes/java/main") }
-    from(helpMojoResources)
-}
-
-val pluginDescriptor by tasks.registering(Exec::class) {
+val generatePluginDescriptor by tasks.registering(MvnExec::class) {
     description = "Generate the Maven Plugin descriptor"
     group = mavenPluginTaskGroup
 
-    dependsOn(tasks.installMavenBinary, preparePluginDescriptorDir)
+    classes.from(tasks.compileKotlin)
+    classes.from(tasks.compileJava)
 
-    workingDir(preparePluginDescriptorDir.map { it.destinationDir })
-    executable(mavenCliSetup.mvn.get())
-    args("-e", "-B", "org.apache.maven.plugins:maven-plugin-plugin:descriptor")
+    resources.from(helpMojoResources)
 
-    outputs.dir("$workingDir/classes/java/main/META-INF/maven")
+    arguments.addAll(
+        "org.apache.maven.plugins:maven-plugin-plugin:descriptor"
+    )
 }
+
+val pluginDescriptorMetaInf: Provider<RegularFile> =
+    generatePluginDescriptor.flatMap {
+        it.workDirectory.file("classes/java/main/META-INF/maven")
+    }
 
 tasks.jar {
     metaInf {
-        from(pluginDescriptor) {
+        from(pluginDescriptorMetaInf) {
             into("maven")
         }
     }

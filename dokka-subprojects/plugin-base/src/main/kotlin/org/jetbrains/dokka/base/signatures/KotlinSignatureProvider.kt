@@ -1,10 +1,11 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 package org.jetbrains.dokka.base.signatures
 
 import org.jetbrains.dokka.DokkaConfiguration.DokkaSourceSet
+import org.jetbrains.dokka.ExperimentalDokkaApi
 import org.jetbrains.dokka.Platform
 import org.jetbrains.dokka.base.DokkaBase
 import org.jetbrains.dokka.base.signatures.KotlinSignatureUtils.dri
@@ -36,13 +37,13 @@ public class KotlinSignatureProvider(
     private val contentBuilder = PageContentBuilder(ctcc, this, logger)
 
     private val ignoredVisibilities = setOf(JavaVisibility.Public, KotlinVisibility.Public)
-    private val ignoredModifiers = setOf(JavaModifier.Final, KotlinModifier.Final)
+    private val ignoredModifiers = setOf(JavaModifier.Final, KotlinModifier.Final, KotlinModifier.Empty)
     private val ignoredExtraModifiers = setOf(
         ExtraModifiers.KotlinOnlyModifiers.TailRec,
         ExtraModifiers.KotlinOnlyModifiers.External
     )
     private val platformSpecificModifiers: Map<ExtraModifiers, Set<Platform>> = mapOf(
-        ExtraModifiers.KotlinOnlyModifiers.External to setOf(Platform.js, Platform.wasm)
+        ExtraModifiers.KotlinOnlyModifiers.External to setOf(Platform.js, @Suppress("DEPRECATION") Platform.wasm, Platform.wasmWasi, Platform.wasmJs)
     )
 
     override fun signature(documentable: Documentable): List<ContentNode> = when (documentable) {
@@ -55,6 +56,51 @@ public class KotlinSignatureProvider(
         else -> throw NotImplementedError(
             "Cannot generate signature for ${documentable::class.qualifiedName} ${documentable.name}"
         )
+    }
+
+    private fun Documentable.isDataClass(sourceSet: DokkaSourceSet): Boolean {
+        return (this as? DClass)
+            ?.extra?.get(AdditionalModifiers)
+            ?.content?.get(sourceSet)
+            ?.contains(ExtraModifiers.KotlinOnlyModifiers.Data) == true
+    }
+
+    /**
+     * Whether this callable is a KEEP-0449 companion extension — a top-level
+     * extension function/property declared with the `companion` modifier.
+     *
+     * Only such declarations carry the `companion` keyword in their source form
+     * (and therefore in their rendered Kotlin signature). Companion-block members
+     * (declarations inside `companion { ... }`), Java statics, and enum synthetic
+     * declarations also carry [IsCompanion], but they have no receiver
+     * and do not use the `companion` keyword in source — they are excluded here.
+     */
+    private fun DFunction.isCompanionExtension(): Boolean {
+        @OptIn(ExperimentalDokkaApi::class) return receiver != null && extra[IsCompanion] != null
+    }
+
+    private fun DProperty.isCompanionExtension(): Boolean {
+        @OptIn(ExperimentalDokkaApi::class) return receiver != null && extra[IsCompanion] != null
+    }
+
+    private fun <T> PageContentBuilder.DocumentableContentBuilder.modifier(
+        documentable: T,
+        sourceSet: DokkaSourceSet
+    ) where T : Documentable, T : WithAbstraction {
+        val modifier = documentable.modifier[sourceSet] ?: return
+
+        val kotlinModifier = if (modifier == JavaModifier.Empty) {
+            // java `interface` -> kotlin `interface`
+            // java `class`     -> kotlin `open class`
+            when (documentable) {
+                is DInterface -> KotlinModifier.Empty
+                else -> KotlinModifier.Open
+            }
+        } else modifier
+
+        if (kotlinModifier in ignoredModifiers) return
+
+        keyword("${kotlinModifier.name} ")
     }
 
     private fun <T> PageContentBuilder.DocumentableContentBuilder.processExtraModifiers(t: T)
@@ -130,20 +176,10 @@ public class KotlinSignatureProvider(
             sourceSets = setOf(sourceSet)
         ) {
             annotationsBlock(c)
-            c.visibility[sourceSet]?.takeIf { it !in ignoredVisibilities }?.name?.let { keyword("$it ") }
+            c.visibility[sourceSet]?.takeIf { it !in ignoredVisibilities && it.name.isNotBlank() }?.name?.let { keyword("$it ") }
             if (c.isExpectActual) keyword(if (sourceSet == c.expectPresentInSet) "expect " else "actual ")
-            if (c is DClass) {
-                val modifier =
-                    if (c.modifier[sourceSet] !in ignoredModifiers) {
-                        when {
-                            c.extra[AdditionalModifiers]?.content?.get(sourceSet)?.contains(ExtraModifiers.KotlinOnlyModifiers.Data) == true -> ""
-                            c.modifier[sourceSet] is JavaModifier.Empty -> "${KotlinModifier.Open.name} "
-                            else -> c.modifier[sourceSet]?.name?.let { "$it " }
-                        }
-                    } else {
-                        null
-                    }
-                modifier?.takeIf { it.isNotEmpty() }?.let { keyword(it) }
+            if (c is WithAbstraction && !c.isDataClass(sourceSet)) {
+                modifier(c, sourceSet)
             }
             when (c) {
                 is DClass -> {
@@ -156,7 +192,7 @@ public class KotlinSignatureProvider(
                 }
                 is DEnum -> {
                     processExtraModifiers(c)
-                    keyword("enum ")
+                    keyword("enum class ")
                 }
                 is DObject -> {
                     processExtraModifiers(c)
@@ -179,7 +215,11 @@ public class KotlinSignatureProvider(
             if (c is WithConstructors) {
                 val pConstructor = c.constructors.singleOrNull { it.extra[PrimaryConstructorExtra] != null }
                 if (pConstructor?.sourceSets?.contains(sourceSet) == true) {
-                    if (pConstructor.annotations().values.any { it.isNotEmpty() }) {
+                    // `constructor` keyword should present only when there are annotations that should be rendered
+                    val needConstructorKeyword = pConstructor.annotations().values.any { annotations ->
+                        annotations.any { it.mustBeDocumented && !it.isIgnored() }
+                    }
+                    if (needConstructorKeyword) {
                         text(nbsp.toString())
                         annotationsInline(pConstructor)
                         keyword("constructor")
@@ -196,6 +236,7 @@ public class KotlinSignatureProvider(
                         punctuation("(")
                         parametersBlock(pConstructor) { param ->
                             annotationsInline(param)
+                            processExtraModifiers(param)
                             parameterPropertiesByName[param.name]?.let { property ->
                                 property.setter?.let { keyword("var ") } ?: keyword("val ")
                             }
@@ -243,12 +284,24 @@ public class KotlinSignatureProvider(
                 sourceSets = setOf(sourceSet)
             ) {
                 annotationsBlock(p)
+                if (@OptIn(ExperimentalDokkaApi::class) p.contextParameters.isNotEmpty()) {
+                    keyword("context")
+                    punctuation("(")
+                    @OptIn(ExperimentalDokkaApi::class)
+                    contextParametersBlock(p) { param ->
+                        annotationsInline(param)
+                        text(param.name!!)
+                        operator(": ")
+                        signatureForProjection(param.type)
+                    }
+                    punctuation(")")
+                    breakLine()
+                }
                 p.visibility[sourceSet].takeIf { it !in ignoredVisibilities }?.name?.let { keyword("$it ") }
                 if (p.isExpectActual) keyword(if (sourceSet == p.expectPresentInSet) "expect " else "actual ")
-                p.modifier[sourceSet].takeIf { it !in ignoredModifiers }?.let {
-                        if (it is JavaModifier.Empty) KotlinModifier.Open else it
-                    }?.name?.let { keyword("$it ") }
-                p.modifiers()[sourceSet]?.toSignatureString()?.let { keyword(it) }
+                if (p.isCompanionExtension()) keyword("companion ")
+                modifier(p, sourceSet)
+                p.modifiers()[sourceSet]?.toSignatureString()?.takeIf { it.isNotEmpty() }?.let { keyword(it) }
                 if (p.isMutable()) keyword("var ") else keyword("val ")
                 list(p.generics, prefix = "<", suffix = "> ",
                     separatorStyles = mainStyles + TokenStyle.Punctuation,
@@ -295,15 +348,27 @@ public class KotlinSignatureProvider(
                 sourceSets = setOf(sourceSet)
             ) {
                 annotationsBlock(f)
+                if (@OptIn(ExperimentalDokkaApi::class) f.contextParameters.isNotEmpty()) {
+                    keyword("context")
+                    punctuation("(")
+                    @OptIn(ExperimentalDokkaApi::class)
+                    contextParametersBlock(f) { param ->
+                        annotationsInline(param)
+                        text(param.name!!)
+                        operator(": ")
+                        signatureForProjection(param.type)
+                    }
+                    punctuation(")")
+                    breakLine()
+                }
                 f.visibility[sourceSet]?.takeIf { it !in ignoredVisibilities }?.name?.let { keyword("$it ") }
                 if (f.isExpectActual) keyword(if (sourceSet == f.expectPresentInSet) "expect " else "actual ")
                 if (f.isConstructor) {
                     keyword("constructor")
                 } else {
-                    f.modifier[sourceSet]?.takeIf { it !in ignoredModifiers }?.let {
-                        if (it is JavaModifier.Empty) KotlinModifier.Open else it
-                    }?.name?.let { keyword("$it ") }
-                    f.modifiers()[sourceSet]?.toSignatureString()?.let { keyword(it) }
+                    if (f.isCompanionExtension()) keyword("companion ")
+                    modifier(f, sourceSet)
+                    f.modifiers()[sourceSet]?.toSignatureString()?.takeIf { it.isNotEmpty() }?.let { keyword(it) }
                     keyword("fun ")
                     list(
                         f.generics, prefix = "<", suffix = "> ",
@@ -368,8 +433,14 @@ public class KotlinSignatureProvider(
                 if (t.expectPresentInSet != null) keyword("actual ")
                 processExtraModifiers(t)
                 keyword("typealias ")
-                group(styles = mainStyles + t.stylesIfDeprecated(sourceSet)) {
-                    signatureForProjection(t.type)
+                group {
+                    link(t.name, t.dri, styles = mainStyles + t.stylesIfDeprecated(sourceSet))
+                    list(t.generics, prefix = "<", suffix = ">",
+                        separatorStyles = mainStyles + TokenStyle.Punctuation,
+                        surroundingCharactersStyle = mainStyles + TokenStyle.Operator) {
+                        annotationsInline(it)
+                        +buildSignature(it)
+                    }
                 }
                 operator(" = ")
                 signatureForTypealiasTarget(t, type)
@@ -380,6 +451,7 @@ public class KotlinSignatureProvider(
     private fun signature(t: DTypeParameter) =
         t.sourceSets.map {
             contentBuilder.contentFor(t, sourceSets = setOf(it)) {
+                processExtraModifiers(t)
                 group(styles = mainStyles + t.stylesIfDeprecated(it)) {
                     signatureForProjection(t.variantTypeParameter.withDri(t.dri.withTargetToDeclaration()))
                 }
@@ -417,9 +489,10 @@ public class KotlinSignatureProvider(
             is FunctionalTypeConstructor -> +funType(mainDRI.single(), mainSourcesetData, p)
             is GenericTypeConstructor ->
                 group(styles = emptySet()) {
-                    val linkText = if (showFullyQualifiedName && p.dri.packageName != null) {
-                        "${p.dri.packageName}.${p.dri.classNames.orEmpty()}"
-                    } else p.dri.classNames.orEmpty()
+                    val linkText = when {
+                        showFullyQualifiedName && p.dri.packageName != null -> "${p.dri.packageName}.${p.dri.classNames.orEmpty()}"
+                        else -> p.dri.classNames.orEmpty()
+                    }
                     if (p.presentableName != null) {
                         text(p.presentableName!!)
                         operator(": ")
@@ -434,7 +507,7 @@ public class KotlinSignatureProvider(
                 }
 
             is Variance<*> -> group(styles = emptySet()) {
-                keyword("$p ".takeIf { it.isNotBlank() } ?: "")
+                p.takeIf { it.toString().isNotEmpty() }?.let { keyword("$it ") }
                 signatureForProjection(p.inner, showFullyQualifiedName)
             }
 
@@ -470,19 +543,39 @@ public class KotlinSignatureProvider(
                 operator(": ")
             }
             annotationsInline(type)
+
+            val contextParametersCount = @OptIn(ExperimentalDokkaApi::class) type.contextParametersCount
+            if (contextParametersCount > 0) {
+                keyword("context")
+                punctuation("(")
+                val contextParameters = type.projections.take(contextParametersCount)
+                @OptIn(ExperimentalDokkaApi::class) contextParameters.forEachIndexed { i, contextParam ->
+                    if(i != 0) punctuation(", ")
+                    signatureForProjection(contextParam)
+                }
+                punctuation(") ")
+            }
             if (type.isSuspendable) keyword("suspend ")
 
+            val projectionsWithoutContextParameters = type.projections.drop(contextParametersCount)
+
             if (type.isExtensionFunction) {
-                signatureForProjection(type.projections.first())
+                signatureForProjection(projectionsWithoutContextParameters.first())
                 punctuation(".")
             }
 
             val args = if (type.isExtensionFunction)
-                type.projections.drop(1)
+                projectionsWithoutContextParameters.drop(1)
             else
-                type.projections
+                projectionsWithoutContextParameters
 
             punctuation("(")
+            if(args.isEmpty()) {
+                contentBuilder.logger.warn("Functional type should have at least one argument in ${type.dri}")
+                text("ERROR CLASS: functional type should have at least one argument in ${type.dri}")
+                return@contentFor
+            }
+
             args.subList(0, args.size - 1).forEachIndexed { i, arg ->
                 signatureForProjection(arg)
                 if (i < args.size - 2) punctuation(", ")

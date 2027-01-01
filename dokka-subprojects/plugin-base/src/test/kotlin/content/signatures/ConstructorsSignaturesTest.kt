@@ -1,15 +1,16 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 package content.signatures
 
 import matchers.content.*
 import org.jetbrains.dokka.base.testApi.testRunner.BaseAbstractTest
+import org.jetbrains.dokka.model.DisplaySourceSet
 import org.jetbrains.dokka.pages.BasicTabbedContentType
 import org.jetbrains.dokka.pages.ContentPage
 import kotlin.test.Test
-import utils.OnlyDescriptors
+import kotlin.test.assertEquals
 
 class ConstructorsSignaturesTest : BaseAbstractTest() {
     private val testConfiguration = dokkaConfiguration {
@@ -17,6 +18,24 @@ class ConstructorsSignaturesTest : BaseAbstractTest() {
             sourceSet {
                 sourceRoots = listOf("src/")
                 analysisPlatform = "jvm"
+            }
+        }
+    }
+
+    private val multiplatformConfiguration = dokkaConfiguration {
+        sourceSets {
+            val commonId = sourceSet {
+                sourceRoots = listOf("src/common/")
+                analysisPlatform = "common"
+                name = "common"
+                displayName = "common"
+            }.value.sourceSetID
+            sourceSet {
+                sourceRoots = listOf("src/jvm/")
+                analysisPlatform = "jvm"
+                name = "jvm"
+                displayName = "jvm"
+                dependentSourceSets = setOf(commonId)
             }
         }
     }
@@ -162,7 +181,6 @@ class ConstructorsSignaturesTest : BaseAbstractTest() {
         }
     }
 
-    @OnlyDescriptors("Order of constructors is different in K2")
     @Test
     fun `class with a parameterless secondary constructor`() {
         testInline(
@@ -207,17 +225,17 @@ class ConstructorsSignaturesTest : BaseAbstractTest() {
                                             group {
                                                 +"constructor"
                                                 +"("
-                                                +")"
-                                            }
-                                            group {
-                                                +"constructor"
-                                                +"("
                                                 group {
                                                     group {
                                                         +"a: "
                                                         group { link { +"String" } }
                                                     }
                                                 }
+                                                +")"
+                                            }
+                                            group {
+                                                +"constructor"
+                                                +"("
                                                 +")"
                                             }
                                         }
@@ -232,8 +250,6 @@ class ConstructorsSignaturesTest : BaseAbstractTest() {
         }
     }
 
-
-    @OnlyDescriptors("Order of constructors is different in K2")
     @Test
     fun `class with a few documented constructors`() {
         testInline(
@@ -291,6 +307,24 @@ class ConstructorsSignaturesTest : BaseAbstractTest() {
                                             group {
                                                 +"constructor"
                                                 +"("
+                                                group {
+                                                    group {
+                                                        +"a: "
+                                                        group {
+                                                            link { +"String" }
+                                                        }
+                                                    }
+                                                }
+                                                +")"
+                                            }
+                                            group {
+                                                group {
+                                                    group { +"ctor comment" }
+                                                }
+                                            }
+                                            group {
+                                                +"constructor"
+                                                +"("
                                                 +")"
                                             }
                                             group {
@@ -314,24 +348,6 @@ class ConstructorsSignaturesTest : BaseAbstractTest() {
                                             group {
                                                 group {
                                                     group { +"ctor two" }
-                                                }
-                                            }
-                                            group {
-                                                +"constructor"
-                                                +"("
-                                                group {
-                                                    group {
-                                                        +"a: "
-                                                        group {
-                                                            link { +"String" }
-                                                        }
-                                                    }
-                                                }
-                                                +")"
-                                            }
-                                            group {
-                                                group {
-                                                    group { +"ctor comment" }
                                                 }
                                             }
                                         }
@@ -461,6 +477,437 @@ class ConstructorsSignaturesTest : BaseAbstractTest() {
                                 }
                             }
                         }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `expect class without constructor should have only primary constructor`() {
+        testInline(
+            """
+            |/src/common/test.kt
+            |expect class ExpectActualClass
+            |/src/jvm/test.kt
+            |actual class ExpectActualClass
+        """.trimIndent(), multiplatformConfiguration
+        ) {
+            pagesTransformationStage = { module ->
+                val page =
+                    module.children.single { it.name == "[root]" }
+                        .children.single { it.name == "ExpectActualClass" } as ContentPage
+                page.content.assertNode {
+                    group {
+                        header(1) { +"ExpectActualClass" }
+                        platformHinted {
+                            check {
+                                assertEquals(setOf("common", "jvm"), sourceSets.map(DisplaySourceSet::name).toSet())
+                            }
+                            group {
+                                check {
+                                    assertEquals("common", this.sourceSets.single().name)
+                                }
+                                +"expect class "
+                                link { +"ExpectActualClass" }
+                            }
+                            group {
+                                check {
+                                    assertEquals("jvm", this.sourceSets.single().name)
+                                }
+                                +"actual class "
+                                link { +"ExpectActualClass" }
+                            }
+                        }
+                    }
+                    group {
+                        group {
+                            group {
+                                header(2) { +"Constructors" }
+                                table {
+                                    group {
+                                        link { +"ExpectActualClass" }
+                                        platformHinted {
+                                            check {
+                                                // constructor should exist only for jvm source set
+                                                assertEquals(
+                                                    setOf("jvm"),
+                                                    sourceSets.map(DisplaySourceSet::name).toSet()
+                                                )
+                                            }
+                                            group {
+                                                check { assertEquals("jvm", this.sourceSets.single().name) }
+                                                // no actual modifier
+                                                +"constructor()"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        skipAllNotMatching()
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `expect class with empty constructor should have only both expect and actual constructor`() {
+        testInline(
+            """
+            |/src/common/test.kt
+            |expect class ExpectActualClass()
+            |/src/jvm/test.kt
+            |actual class ExpectActualClass actual constructor()
+        """.trimIndent(), multiplatformConfiguration
+        ) {
+            pagesTransformationStage = { module ->
+                val page =
+                    module.children.single { it.name == "[root]" }
+                        .children.single { it.name == "ExpectActualClass" } as ContentPage
+                page.content.assertNode {
+                    group {
+                        header(1) { +"ExpectActualClass" }
+                        platformHinted {
+                            check {
+                                assertEquals(
+                                    setOf("common", "jvm"),
+                                    sourceSets.map(DisplaySourceSet::name).toSet()
+                                )
+                            }
+                            group {
+                                check {
+                                    assertEquals("common", this.sourceSets.single().name)
+                                }
+                                +"expect class "
+                                link { +"ExpectActualClass" }
+                            }
+                            group {
+                                check {
+                                    assertEquals("jvm", this.sourceSets.single().name)
+                                }
+                                +"actual class "
+                                link { +"ExpectActualClass" }
+                            }
+                        }
+                    }
+                    group {
+                        group {
+                            group {
+                                header(2) { +"Constructors" }
+                                table {
+                                    group {
+                                        link { +"ExpectActualClass" }
+                                        platformHinted {
+                                            check {
+                                                assertEquals(
+                                                    setOf("common", "jvm"),
+                                                    sourceSets.map(DisplaySourceSet::name).toSet()
+                                                )
+                                            }
+                                            group {
+                                                check { assertEquals("common", this.sourceSets.single().name) }
+                                                +"expect constructor()"
+                                            }
+                                            group {
+                                                check { assertEquals("jvm", this.sourceSets.single().name) }
+                                                +"actual constructor()"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        skipAllNotMatching()
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `expect class with constructor with parameter`() {
+        testInline(
+            """
+            |/src/common/test.kt
+            |expect class ExpectActualClass(a: String)
+            |/src/jvm/test.kt
+            |actual class ExpectActualClass actual constructor(a: String)
+        """.trimIndent(), multiplatformConfiguration
+        ) {
+            pagesTransformationStage = { module ->
+                val page =
+                    module.children.single { it.name == "[root]" }
+                        .children.single { it.name == "ExpectActualClass" } as ContentPage
+                page.content.assertNode {
+                    group {
+                        header(1) { +"ExpectActualClass" }
+                        platformHinted {
+                            check {
+                                assertEquals(setOf("common", "jvm"), sourceSets.map(DisplaySourceSet::name).toSet())
+                            }
+                            group {
+                                check {
+                                    assertEquals("common", this.sourceSets.single().name)
+                                }
+                                +"expect class "
+                                link { +"ExpectActualClass" }
+                                +"("
+                                group {
+                                    group {
+                                        +"a: "
+                                        group { link { +"String" } }
+                                    }
+                                }
+                                +")"
+                            }
+                            group {
+                                check {
+                                    assertEquals("jvm", this.sourceSets.single().name)
+                                }
+                                +"actual class "
+                                link { +"ExpectActualClass" }
+                                +"("
+                                group {
+                                    group {
+                                        +"a: "
+                                        group { link { +"String" } }
+                                    }
+                                }
+                                +")"
+                            }
+                        }
+                    }
+                    group {
+                        group {
+                            group {
+                                header(2) { +"Constructors" }
+                                table {
+                                    group {
+                                        link { +"ExpectActualClass" }
+                                        platformHinted {
+                                            check {
+                                                println(this)
+                                            }
+                                            group {
+                                                check { assertEquals("common", this.sourceSets.single().name) }
+                                                +"expect constructor("
+                                                group {
+                                                    group {
+                                                        +"a: "
+                                                        group { link { +"String" } }
+                                                    }
+                                                }
+                                                +")"
+                                            }
+                                            group {
+                                                check { assertEquals("jvm", this.sourceSets.single().name) }
+                                                +"actual constructor("
+                                                group {
+                                                    group {
+                                                        +"a: "
+                                                        group { link { +"String" } }
+                                                    }
+                                                }
+                                                +")"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        skipAllNotMatching()
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `annotation class with explicit actual constructor`() {
+        testInline(
+            """
+            |/src/common/test.kt
+            |expect annotation class A(val name: String)
+            |/src/jvm/test.kt
+            |actual annotation class A actual constructor(actual val name: String)
+        """.trimIndent(), multiplatformConfiguration
+        ) {
+            pagesTransformationStage = { module ->
+                val page =
+                    module.children.single { it.name == "[root]" }
+                        .children.single { it.name == "A" } as ContentPage
+                page.content.assertNode {
+                    group {
+                        header(1) { +"A" }
+                        platformHinted {
+                            check {
+                                assertEquals(setOf("common", "jvm"), sourceSets.map(DisplaySourceSet::name).toSet())
+                            }
+                            group {
+                                check {
+                                    assertEquals("common", this.sourceSets.single().name)
+                                }
+                                +"expect annotation class "
+                                link { +"A" }
+                                +"("
+                                group {
+                                    group {
+                                        +"val name: "
+                                        group { link { +"String" } }
+                                    }
+                                }
+                                +")"
+                            }
+                            group {
+                                check {
+                                    assertEquals("jvm", this.sourceSets.single().name)
+                                }
+                                +"actual annotation class "
+                                link { +"A" }
+                                +"("
+                                group {
+                                    group {
+                                        +"val name: "
+                                        group { link { +"String" } }
+                                    }
+                                }
+                                +")"
+                            }
+                        }
+                    }
+                    group {
+                        group {
+                            group {
+                                header(2) { +"Properties" }
+                                table {
+                                    group {
+                                        link { +"name" }
+                                        divergentGroup {
+                                            divergentInstance {
+                                                group {
+                                                    group {
+                                                        group {
+                                                            +"expect val "
+                                                            link { +"name" }
+                                                            +": "
+                                                            group {
+                                                                link { +"String" }
+                                                            }
+                                                        }
+                                                        group {
+                                                            +"actual val "
+                                                            link { +"name" }
+                                                            +": "
+                                                            group {
+                                                                link { +"String" }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        skipAllNotMatching()
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `annotation class with implicit actual constructor`() {
+        testInline(
+            """
+            |/src/common/test.kt
+            |expect annotation class A(val name: String)
+            |/src/jvm/test.kt
+            |actual annotation class A(actual val name: String)
+        """.trimIndent(), multiplatformConfiguration
+        ) {
+            pagesTransformationStage = { module ->
+                val page =
+                    module.children.single { it.name == "[root]" }
+                        .children.single { it.name == "A" } as ContentPage
+                page.content.assertNode {
+                    group {
+                        header(1) { +"A" }
+                        platformHinted {
+                            check {
+                                assertEquals(setOf("common", "jvm"), sourceSets.map(DisplaySourceSet::name).toSet())
+                            }
+                            group {
+                                check {
+                                    assertEquals("common", this.sourceSets.single().name)
+                                }
+                                +"expect annotation class "
+                                link { +"A" }
+                                +"("
+                                group {
+                                    group {
+                                        +"val name: "
+                                        group { link { +"String" } }
+                                    }
+                                }
+                                +")"
+                            }
+                            group {
+                                check {
+                                    assertEquals("jvm", this.sourceSets.single().name)
+                                }
+                                +"actual annotation class "
+                                link { +"A" }
+                                +"("
+                                group {
+                                    group {
+                                        +"val name: "
+                                        group { link { +"String" } }
+                                    }
+                                }
+                                +")"
+                            }
+                        }
+                    }
+                    group {
+                        group {
+                            group {
+                                header(2) { +"Properties" }
+                                table {
+                                    group {
+                                        link { +"name" }
+                                        divergentGroup {
+                                            divergentInstance {
+                                                group {
+                                                    group {
+                                                        group {
+                                                            +"expect val "
+                                                            link { +"name" }
+                                                            +": "
+                                                            group {
+                                                                link { +"String" }
+                                                            }
+                                                        }
+                                                        group {
+                                                            +"actual val "
+                                                            link { +"name" }
+                                                            +": "
+                                                            group {
+                                                                link { +"String" }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        skipAllNotMatching()
                     }
                 }
             }

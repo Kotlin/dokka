@@ -1,5 +1,5 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 package content.exceptions
@@ -60,7 +60,6 @@ class ContentForExceptions : BaseAbstractTest() {
         )
     }
 
-    @OnlyDescriptors("Fixed in 1.9.20 (IMPORT STAR)")
     @Test
     fun `function with navigatable thrown exception`() {
         testInline(
@@ -164,7 +163,7 @@ class ContentForExceptions : BaseAbstractTest() {
     }
 
     @Test
-    fun `multiplatofrm class with throws`() {
+    fun `multiplatform class with throws`() {
         testInline(
             """
                 |/src/commonMain/kotlin/pageMerger/Test.kt
@@ -258,7 +257,7 @@ class ContentForExceptions : BaseAbstractTest() {
     }
 
     @Test
-    fun `multiplatofrm class with throws in few platforms`() {
+    fun `multiplatform class with throws in few platforms K2`() {
         testInline(
             """
                 |/src/commonMain/kotlin/pageMerger/Test.kt
@@ -321,6 +320,14 @@ class ContentForExceptions : BaseAbstractTest() {
                                 }
                                 group {
                                     group {
+                                        +"CommonException"
+                                    }
+                                    check {
+                                        sourceSets.assertSourceSet("linuxX64")
+                                    }
+                                }
+                                group {
+                                    group {
                                         +"JvmException"
                                     }
                                     check {
@@ -328,7 +335,7 @@ class ContentForExceptions : BaseAbstractTest() {
                                     }
                                 }
                                 check {
-                                    assertEquals(2, sourceSets.size)
+                                    assertEquals(3, sourceSets.size)
                                 }
                             }
                         }
@@ -338,6 +345,7 @@ class ContentForExceptions : BaseAbstractTest() {
             }
         }
     }
+
 
     @Test
     fun `throws in merged functions`() {
@@ -424,6 +432,130 @@ class ContentForExceptions : BaseAbstractTest() {
                             }
                             check {
                                 sourceSets.assertSourceSet("linuxX64")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `throws with FQ rendering`() {
+        testInline(
+            """
+            |/src/main/kotlin/test/exception.kt
+            |package test
+            |
+            |class CustomException : Throwable()
+            |
+            |/src/main/kotlin/test/source.kt
+            |package test
+            |
+            |/**
+            |* @throws test.CustomException
+            |* @throws CustomException
+            |*/
+            |fun function(abc: String) {
+            |    println(abc)
+            |}
+        """.trimIndent(), testConfiguration
+        ) {
+            pagesTransformationStage = { module ->
+                val page = module.findTestType("test", "function")
+                page.content.assertNode {
+                    group {
+                        header(1) { +"function" }
+                    }
+                    divergentGroup {
+                        divergentInstance {
+                            divergent {
+                                bareSignature(
+                                    emptyMap(),
+                                    "",
+                                    "",
+                                    emptySet(),
+                                    "function",
+                                    null,
+                                    "abc" to ParamAttributes(emptyMap(), emptySet(), "String")
+                                )
+                            }
+                            after {
+                                header(4) { +"Throws" }
+                                table {
+                                    group {
+                                        group {
+                                            link { +"test.CustomException" }
+                                        }
+                                    }
+                                    group {
+                                        group {
+                                            link { +"CustomException" }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `exception with FQ rendering`() {
+        testInline(
+            """
+            |/src/main/kotlin/test/exception.kt
+            |package test
+            |
+            |class CustomException : Throwable()
+            |
+            |/src/main/kotlin/test/source.kt
+            |package test
+            |
+            |/**
+            |* @exception test.CustomException
+            |* @exception CustomException
+            |*/
+            |fun function(abc: String) {
+            |    println(abc)
+            |}
+        """.trimIndent(), testConfiguration
+        ) {
+            pagesTransformationStage = { module ->
+                val page = module.findTestType("test", "function")
+                page.content.assertNode {
+                    group {
+                        header(1) { +"function" }
+                    }
+                    divergentGroup {
+                        divergentInstance {
+                            divergent {
+                                bareSignature(
+                                    emptyMap(),
+                                    "",
+                                    "",
+                                    emptySet(),
+                                    "function",
+                                    null,
+                                    "abc" to ParamAttributes(emptyMap(), emptySet(), "String")
+                                )
+                            }
+                            after {
+                                header(4) { +"Throws" }
+                                table {
+                                    group {
+                                        group {
+                                            link { +"test.CustomException" }
+                                        }
+                                    }
+                                    group {
+                                        group {
+                                            link { +"CustomException" }
+                                        }
+                                    }
+                                }
                             }
                         }
                     }

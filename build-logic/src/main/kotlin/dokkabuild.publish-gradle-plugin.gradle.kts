@@ -1,5 +1,5 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 import dokkabuild.PublicationName
@@ -11,8 +11,8 @@ plugins {
 
 @Suppress("UnstableApiUsage")
 gradlePlugin {
-    website.set("https://kotl.in/dokka")
-    vcsUrl.set("https://github.com/kotlin/dokka.git")
+    website = "https://kotl.in/dokka"
+    vcsUrl = "https://github.com/kotlin/dokka.git"
 }
 
 // com.gradle.plugin-publish configures publication in afterEvaluate block

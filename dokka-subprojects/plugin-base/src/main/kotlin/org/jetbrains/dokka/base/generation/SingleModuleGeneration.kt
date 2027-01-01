@@ -1,5 +1,5 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 package org.jetbrains.dokka.base.generation
@@ -10,6 +10,7 @@ import org.jetbrains.dokka.DokkaConfiguration
 import org.jetbrains.dokka.DokkaException
 import org.jetbrains.dokka.Timer
 import org.jetbrains.dokka.base.DokkaBase
+import org.jetbrains.dokka.base.resolvers.shared.PackageList
 import org.jetbrains.dokka.generation.Generation
 import org.jetbrains.dokka.generation.exitGenerationGracefully
 import org.jetbrains.dokka.model.DModule
@@ -23,7 +24,7 @@ import org.jetbrains.dokka.utilities.report
 
 public class SingleModuleGeneration(private val context: DokkaContext) : Generation {
 
-    override fun Timer.generate() {
+    override fun Timer.generate(): Unit = try {
         report("Validity check")
         validityCheck(context)
 
@@ -56,6 +57,9 @@ public class SingleModuleGeneration(private val context: DokkaContext) : Generat
         runPostActions()
 
         reportAfterRendering()
+    } finally {
+        report("Cleaning up")
+        cleanUp()
     }
 
     override val generationName: String = "documentation for ${context.configuration.moduleName}"
@@ -96,6 +100,18 @@ public class SingleModuleGeneration(private val context: DokkaContext) : Generat
 
     public fun runPostActions() {
         context[CoreExtensions.postActions].forEach { it() }
+    }
+
+    public fun cleanUp() {
+        // Don't allow errors to block other clean up steps from running.
+        context[CoreExtensions.cleanUpActions].forEach {
+            try {
+                it()
+            } catch (e: Exception) {
+                context.logger.error("Failed to run ${it.javaClass.name}: ${e.message}")
+            }
+        }
+        PackageList.clearCache()
     }
 
     public fun validityCheck(context: DokkaContext) {

@@ -1,5 +1,5 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 package org.jetbrains.dokka.analysis.kotlin.symbols.kdoc.moduledocs
@@ -12,6 +12,7 @@ import org.jetbrains.dokka.model.DPackage
 import org.jetbrains.dokka.model.SourceSetDependent
 import org.jetbrains.dokka.model.doc.*
 import org.jetbrains.dokka.model.doc.Deprecated
+import org.jetbrains.dokka.model.doc.Suppress
 import org.jetbrains.dokka.plugability.DokkaContext
 import org.jetbrains.dokka.plugability.plugin
 import org.jetbrains.dokka.plugability.querySingle
@@ -107,7 +108,7 @@ private class ContextModuleAndPackageDocumentationReader(
                     is Receiver -> acc.copy(newRoot)
                     is Constructor -> acc.copy(newRoot)
                     is Deprecated -> acc.copy(newRoot)
-                    is org.jetbrains.dokka.model.doc.Suppress -> acc.copy(newRoot)
+                    is Suppress -> acc.copy(newRoot)
                 }
             }
         }

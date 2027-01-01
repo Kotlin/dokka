@@ -1,5 +1,5 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 package org.jetbrains.dokka.analysis.test.api.configuration
@@ -68,6 +68,13 @@ data class TestDokkaSourceSet (
      * @see DokkaConfiguration.DokkaSourceSet.analysisPlatform
      */
     val analysisPlatform: Platform,
+
+    /**
+     * Display name of the source set, used both internally and externally
+     *
+     * @see DokkaConfiguration.DokkaSourceSet.displayName
+     */
+    val displayName: String,
 
     /**
      * A unique identifier of this source set in the scope of the project.

@@ -1,5 +1,5 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 package org.jetbrains.dokka.testApi.testRunner
@@ -170,8 +170,7 @@ public abstract class AbstractTest<M : TestMethods, T : TestBuilder<M>, D : Dokk
         Files.write(file, content.toByteArray(charset))
     }
 
-    @Suppress("DEPRECATION") // TODO migrate to kotlin.io.path.createTempDirectory with languageVersion >= 1.5
-    private fun createTempDir(): File = kotlin.io.createTempDir()
+    private fun createTempDir(): File = Files.createTempDirectory("dokka-test").toFile()
 
     protected fun dokkaConfiguration(block: TestDokkaConfigurationBuilder.() -> Unit): DokkaConfigurationImpl =
         testApi.testRunner.dokkaConfiguration(block)
@@ -199,8 +198,8 @@ public abstract class AbstractTest<M : TestMethods, T : TestBuilder<M>, D : Dokk
     }
 
     protected val stdlibExternalDocumentationLink: ExternalDocumentationLinkImpl = ExternalDocumentationLinkImpl(
-        URL("https://kotlinlang.org/api/latest/jvm/stdlib/"),
-        URL("https://kotlinlang.org/api/latest/jvm/stdlib/package-list")
+        URL("https://kotlinlang.org/api/core/"),
+        URL("https://kotlinlang.org/api/core/package-list")
     )
 
     public companion object {

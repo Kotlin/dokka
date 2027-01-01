@@ -1,5 +1,5 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 package org.jetbrains.dokka.pages
@@ -336,7 +336,7 @@ public enum class ContentKind : Kind {
      */
     Symbol,
 
-    Comment, Constructors, Functions, Parameters, Properties, Classlikes, Packages, Sample, Main, BriefComment,
+    Comment, Constructors, Functions, Parameters, Properties, Classlikes, Packages, AllTypes, Sample, Main, BriefComment,
     Empty, Source, TypeAliases, Cover, Inheritors, SourceSetDependentHint, Extensions, Annotations,
 
     /**
@@ -352,6 +352,7 @@ public enum class ContentKind : Kind {
                 Properties,
                 Classlikes,
                 Packages,
+                AllTypes,
                 Source,
                 TypeAliases,
                 Inheritors,
@@ -392,7 +393,7 @@ public enum class TokenStyle : Style {
 public enum class TextStyle : Style {
     Bold, Italic, Strong, Strikethrough, Paragraph,
     Block, Span, Monospace, Indented, Cover, UnderCoverText, BreakableAfter, Breakable, InlineComment, Quotation,
-    FloatingRight, Var, Underlined
+    FloatingRight, Var, Underlined, Highlight, Emphasis
 }
 
 public enum class ContentStyle : Style {
@@ -404,7 +405,8 @@ public enum class ContentStyle : Style {
     TabbedContent,
 
     WithExtraAttributes, RunnableSample, InDocumentationAnchor, Caption,
-    Wrapped, Indented, KDocTag, Footnote
+    Wrapped, Indented, KDocTag, Footnote,
+    TableHeader
 }
 
 public enum class ListStyle : Style {

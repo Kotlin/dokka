@@ -3,8 +3,6 @@ plugins {
     id("org.jetbrains.dokka")
 }
 
-apply from: '../template.root.gradle.kts'
-
 dependencies {
     implementation "org.jetbrains.kotlin:kotlin-stdlib"
 }
@@ -13,9 +11,10 @@ dokkaHtml {
     outputDirectory = new File(buildDir, "/dokka/customHtml")
     failOnWarning = false
     dokkaSourceSets {
+        // create a new source set
         customSourceSet {
-            sourceRoot(file("src/main/java"))
-            sourceRoot(file("src/main/kotlin"))
+            sourceRoot(file("src/custom/java"))
+            sourceRoot(file("src/custom/kotlin"))
             displayName.set("custom")
             reportUndocumented.set(true)
         }
@@ -51,4 +50,3 @@ dokkaGfm {
 dokkaJekyll {
     outputDirectory = new File(buildDir, "dokka/customJekyll")
 }
-

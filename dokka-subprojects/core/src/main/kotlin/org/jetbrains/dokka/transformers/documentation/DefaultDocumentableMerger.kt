@@ -1,5 +1,5 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 package org.jetbrains.dokka.transformers.documentation
@@ -12,6 +12,7 @@ import org.jetbrains.dokka.model.properties.MergeStrategy
 import org.jetbrains.dokka.model.properties.mergeExtras
 import org.jetbrains.dokka.plugability.DokkaContext
 import org.jetbrains.dokka.CoreExtensions
+import org.jetbrains.dokka.ExperimentalDokkaApi
 
 /**
  * Should NOT be used outside of Dokka itself, there are no guarantees
@@ -99,6 +100,11 @@ public class DefaultDocumentableMerger(context: DokkaContext) : DocumentableMerg
                                 sourceSets + (documentable.extra[ClashingDriIdentifier]?.value ?: emptySet())
                             )
                         )
+                        is DTypeAlias -> documentable.copy(
+                            extra = documentable.extra + ClashingDriIdentifier(
+                                sourceSets + (documentable.extra[ClashingDriIdentifier]?.value ?: emptySet())
+                            )
+                        )
                         else -> documentable
                     }
                 }
@@ -109,16 +115,24 @@ public class DefaultDocumentableMerger(context: DokkaContext) : DocumentableMerg
 
         fun analyzeExpectActual(sameDriElements: List<T>): List<T> {
             val (expects, actuals) = sameDriElements.partition { it.expectPresentInSet != null }
-            val groupedByOwnExpectWithActualSourceSetIds = expects.map { expect ->
+            // It's possible that there are no `expect` declarations, but there are `actual` declarations,
+            // e.g. in case `expect` is `internal` or filtered previously for some other reason.
+            // In this case we just merge `actual` declarations without `expect`
+            val groupedActualsWithSourceSets = if (expects.isEmpty()) {
+                listOf(actuals to actuals.flatMap { it.sourceSets }.toSet())
+            } else expects.map { expect ->
                 val actualsForGivenExpect = actuals.filter { actual ->
-                    dependencyInfo[actual.sourceSets.single()]
+                    // [actual.sourceSets] can already be partially merged and contain more than one source set
+                    actual.sourceSets.all {
+                        dependencyInfo[it]
                         ?.contains(expect.expectPresentInSet!!)
                         ?: throw IllegalStateException("Cannot resolve expect/actual relation for ${actual.name}")
+                    }
                 }
                 (listOf(expect) + actualsForGivenExpect) to actualsForGivenExpect.flatMap { it.sourceSets }.toSet()
             }
             val reducedToOneDocumentableWithActualSourceSetIds =
-                groupedByOwnExpectWithActualSourceSetIds.map { it.first.reduce(reducer) to it.second }
+                groupedActualsWithSourceSets.map { it.first.reduce(reducer) to it.second }
             return reducedToOneDocumentableWithActualSourceSetIds.let(::mergeClashingElements)
         }
 
@@ -152,6 +166,7 @@ public class DefaultDocumentableMerger(context: DokkaContext) : DocumentableMerg
         modifier = modifier + other.modifier,
         sourceSets = sourceSets + other.sourceSets,
         generics = merge(generics + other.generics) { tp1, tp2 -> tp1.mergeWith(tp2) },
+        contextParameters = @OptIn(ExperimentalDokkaApi::class) merge(this.contextParameters + other.contextParameters) { p1, p2 -> p1.mergeWith(p2) }
     ).mergeExtras(this, other)
 
     public fun DProperty.mergeWith(other: DProperty): DProperty = copy(
@@ -165,6 +180,7 @@ public class DefaultDocumentableMerger(context: DokkaContext) : DocumentableMerg
         getter = getter?.let { g -> other.getter?.let { g.mergeWith(it) } ?: g } ?: other.getter,
         setter = setter?.let { s -> other.setter?.let { s.mergeWith(it) } ?: s } ?: other.setter,
         generics = merge(generics + other.generics) { tp1, tp2 -> tp1.mergeWith(tp2) },
+        contextParameters = @OptIn(ExperimentalDokkaApi::class) merge(this.contextParameters + other.contextParameters) { p1, p2 -> p1.mergeWith(p2) }
     ).mergeExtras(this, other)
 
     private fun DClasslike.mergeWith(other: DClasslike): DClasslike = when {
@@ -183,6 +199,7 @@ public class DefaultDocumentableMerger(context: DokkaContext) : DocumentableMerg
         functions = mergeExpectActual(functions + other.functions) { f1, f2 -> f1.mergeWith(f2) },
         properties = mergeExpectActual(properties + other.properties) { p1, p2 -> p1.mergeWith(p2) },
         classlikes = mergeExpectActual(classlikes + other.classlikes) { c1, c2 -> c1.mergeWith(c2) },
+        typealiases = mergeExpectActual(typealiases + other.typealiases) { ta1, ta2 -> ta1.mergeWith(ta2) },
         companion = companion?.let { c -> other.companion?.let { c.mergeWith(it) } ?: c } ?: other.companion,
         generics = merge(generics + other.generics) { tp1, tp2 -> tp1.mergeWith(tp2) },
         modifier = modifier + other.modifier,
@@ -202,6 +219,7 @@ public class DefaultDocumentableMerger(context: DokkaContext) : DocumentableMerg
         functions = mergeExpectActual(functions + other.functions) { f1, f2 -> f1.mergeWith(f2) },
         properties = mergeExpectActual(properties + other.properties) { p1, p2 -> p1.mergeWith(p2) },
         classlikes = mergeExpectActual(classlikes + other.classlikes) { c1, c2 -> c1.mergeWith(c2) },
+        typealiases = mergeExpectActual(typealiases + other.typealiases) { ta1, ta2 -> ta1.mergeWith(ta2) },
         companion = companion?.let { c -> other.companion?.let { c.mergeWith(it) } ?: c } ?: other.companion,
         supertypes = supertypes + other.supertypes,
         documentation = documentation + other.documentation,
@@ -224,6 +242,7 @@ public class DefaultDocumentableMerger(context: DokkaContext) : DocumentableMerg
         functions = mergeExpectActual(functions + other.functions) { f1, f2 -> f1.mergeWith(f2) },
         properties = mergeExpectActual(properties + other.properties) { p1, p2 -> p1.mergeWith(p2) },
         classlikes = mergeExpectActual(classlikes + other.classlikes) { c1, c2 -> c1.mergeWith(c2) },
+        typealiases = mergeExpectActual(typealiases + other.typealiases) { ta1, ta2 -> ta1.mergeWith(ta2) },
         supertypes = supertypes + other.supertypes,
         documentation = documentation + other.documentation,
         expectPresentInSet = expectPresentInSet ?: other.expectPresentInSet,
@@ -236,6 +255,7 @@ public class DefaultDocumentableMerger(context: DokkaContext) : DocumentableMerg
         functions = mergeExpectActual(functions + other.functions) { f1, f2 -> f1.mergeWith(f2) },
         properties = mergeExpectActual(properties + other.properties) { p1, p2 -> p1.mergeWith(p2) },
         classlikes = mergeExpectActual(classlikes + other.classlikes) { c1, c2 -> c1.mergeWith(c2) },
+        typealiases = mergeExpectActual(typealiases + other.typealiases) { ta1, ta2 -> ta1.mergeWith(ta2) },
         companion = companion?.let { c -> other.companion?.let { c.mergeWith(it) } ?: c } ?: other.companion,
         generics = merge(generics + other.generics) { tp1, tp2 -> tp1.mergeWith(tp2) },
         supertypes = supertypes + other.supertypes,

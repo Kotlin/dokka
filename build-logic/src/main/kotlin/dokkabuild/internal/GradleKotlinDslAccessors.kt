@@ -1,5 +1,5 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 @file:Suppress("PackageDirectoryMismatch")
@@ -29,13 +29,13 @@ internal val Project.libs : LibrariesForLibs
     get() = extensions.getByType()
 
 /**
- * Retrieves the [dokkaBuild][org.jetbrains.DokkaBuildProperties] extension.
+ * Retrieves the [dokkaBuild][dokkabuild.DokkaBuildProperties] extension.
  */
 internal val Project.dokkaBuild: DokkaBuildProperties
     get() = extensions.getByType()
 
 /**
- * Configures the [dokkaBuild][org.jetbrains.DokkaBuildProperties] extension.
+ * Configures the [dokkaBuild][dokkabuild.DokkaBuildProperties] extension.
  */
 internal fun Project.dokkaBuild(configure: DokkaBuildProperties.() -> Unit) =
     extensions.configure(configure)

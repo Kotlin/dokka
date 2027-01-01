@@ -1,11 +1,12 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 package org.jetbrains.dokka.allModulesPage
 
 import org.jetbrains.dokka.CoreExtensions
 import org.jetbrains.dokka.Timer
+import org.jetbrains.dokka.base.resolvers.shared.PackageList
 import org.jetbrains.dokka.generation.Generation
 import org.jetbrains.dokka.pages.RootPageNode
 import org.jetbrains.dokka.plugability.DokkaContext
@@ -21,7 +22,7 @@ public class AllModulesPageGeneration(private val context: DokkaContext) : Gener
     private val allModulesPagePlugin by lazy { context.plugin<AllModulesPagePlugin>() }
     private val templatingPlugin by lazy { context.plugin<TemplatingPlugin>() }
 
-    override fun Timer.generate() {
+    override fun Timer.generate(): Unit = try {
         report("Processing submodules")
         val generationContext = processSubmodules()
 
@@ -42,6 +43,9 @@ public class AllModulesPageGeneration(private val context: DokkaContext) : Gener
 
         report("Running post-actions")
         runPostActions()
+    } finally {
+        report("Cleaning up")
+        cleanUp()
     }
 
     override val generationName: String = "index page for project"
@@ -58,6 +62,18 @@ public class AllModulesPageGeneration(private val context: DokkaContext) : Gener
 
     public fun runPostActions() {
         context[CoreExtensions.postActions].forEach { it() }
+    }
+
+    public fun cleanUp() {
+        // Don't allow errors to block other clean up steps from running.
+        context[CoreExtensions.cleanUpActions].forEach {
+            try {
+                it()
+            } catch (e: Exception) {
+                context.logger.error("Failed to run ${it.javaClass.name}: ${e.message}")
+            }
+        }
+        PackageList.clearCache()
     }
 
     public fun processSubmodules(): DefaultAllModulesContext {

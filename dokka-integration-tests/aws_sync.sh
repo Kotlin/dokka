@@ -1,7 +1,7 @@
 #!/bin/bash
 
 #
-# Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+# Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
 #
 
 commits_to_store=3
@@ -33,6 +33,6 @@ done
 # Sync the new one
 commit_hash=$(git log -1 --format="%h")
 
-aws s3 sync "$project_path" "$s3_project_address$commit_hash/"
-
 echo "$commit_hash"
+
+aws s3 sync "$project_path" "$s3_project_address$commit_hash/"

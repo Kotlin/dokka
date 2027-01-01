@@ -1,5 +1,5 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 package org.jetbrains.dokka.analysis.java.doccomment
@@ -39,9 +39,7 @@ internal class JavaDocComment(val comment: PsiDocComment) : DocComment {
         val resolvedParamElements = comment.resolveTag(tag)
             .filterIsInstance<PsiDocTag>()
             .map { it.contentElementsWithSiblingIfNeeded() }
-            .firstOrNull {
-                it.firstOrNull()?.text == tag.method.parameterList.parameters[tag.paramIndex].name
-            }.orEmpty()
+            .firstOrNull { it.firstOrNull()?.text == tag.paramName }.orEmpty()
 
         return resolvedParamElements
             .withoutReferenceLink()

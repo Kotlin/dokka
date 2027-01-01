@@ -1,5 +1,5 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 package org.jetbrains.dokka.versioning
@@ -52,7 +52,13 @@ public class DefaultVersioningStorage(
 
     private fun getPreviousVersions(olderVersions: List<File>, output: File): Map<String, VersionDirs> =
         versionsFrom(olderVersions).associate { (key, srcDir) ->
-            key to VersionDirs(srcDir, output.resolve(VersioningConfiguration.OLDER_VERSIONS_DIR).resolve(key))
+            val olderVersionsDirName =
+                configuration?.olderVersionsDirName ?: VersioningConfiguration.defaultOlderVersionsDirName
+            val olderVersionsDir = when {
+                olderVersionsDirName.isBlank() -> output
+                else -> output.resolve(olderVersionsDirName)
+            }
+            key to VersionDirs(srcDir, olderVersionsDir.resolve(key))
         }
 
     private fun versionsFrom(olderVersions: List<File>) =

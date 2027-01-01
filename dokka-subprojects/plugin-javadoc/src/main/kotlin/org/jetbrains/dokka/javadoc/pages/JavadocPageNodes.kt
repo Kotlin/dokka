@@ -1,5 +1,5 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 package org.jetbrains.dokka.javadoc.pages
@@ -8,6 +8,7 @@ import org.jetbrains.dokka.Platform
 import org.jetbrains.dokka.base.renderers.sourceSets
 import org.jetbrains.dokka.links.DRI
 import org.jetbrains.dokka.model.*
+import org.jetbrains.dokka.model.properties.ExtraProperty
 import org.jetbrains.dokka.model.properties.PropertyContainer
 import org.jetbrains.dokka.model.properties.WithExtraProperties
 import org.jetbrains.dokka.pages.*
@@ -155,6 +156,20 @@ public data class JavadocPropertyNode(
     override val extra: PropertyContainer<DProperty> = PropertyContainer.empty()
 ) : AnchorableJavadocNode(name, dri), WithJavadocExtra<DProperty>, WithBrief
 
+internal data class JavadocTagWrapper(
+    val name: String,
+    val type: ContentNode,
+    val description: List<ContentNode>,
+    val address: DRI? = null
+)
+
+internal data class JavadocThrowsExtra(
+    val throwsTags: List<JavadocTagWrapper>
+) : ExtraProperty<DFunction> {
+    override val key: ExtraProperty.Key<DFunction, *> = JavadocThrowsExtra
+    companion object : ExtraProperty.Key<DFunction, JavadocThrowsExtra>
+}
+
 public data class JavadocFunctionNode(
     val signature: JavadocSignatureContentNode,
     override val brief: List<ContentNode>,
@@ -168,6 +183,7 @@ public data class JavadocFunctionNode(
     override val dri: DRI,
     override val extra: PropertyContainer<DFunction> = PropertyContainer.empty()
 ) : AnchorableJavadocNode(name, dri), WithJavadocExtra<DFunction>, WithBrief {
+
     val isInherited: Boolean
         get() {
             val extra = extra[InheritedMember]

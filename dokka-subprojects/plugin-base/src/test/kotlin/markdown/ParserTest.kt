@@ -1,12 +1,12 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 package org.jetbrains.dokka.tests
 
 import markdown.KDocTest
 
-import org.jetbrains.dokka.analysis.markdown.jb.MARKDOWN_ELEMENT_FILE_NAME
+import org.jetbrains.dokka.analysis.kotlin.markdown.MARKDOWN_ELEMENT_FILE_NAME
 import org.jetbrains.dokka.analysis.markdown.jb.MarkdownParser
 import org.jetbrains.dokka.model.doc.*
 import kotlin.test.Ignore
@@ -18,7 +18,7 @@ import kotlin.test.assertTrue
 class ParserTest : KDocTest() {
 
     private fun parseMarkdownToDocNode(text: String) =
-        MarkdownParser( { null }, "").parseStringToDocNode(text)
+        MarkdownParser({ null }, "").parseStringToDocNode(text)
 
     @Test
     fun `Simple text`() {
@@ -67,7 +67,7 @@ class ParserTest : KDocTest() {
     }
 
     @Test
-    fun `Text with Bold and Emphasis decorators`() {
+    fun `Text with Strong and Emphasis decorators`() {
         val kdoc = """
         | This is **simple** test of _string_
         | Next **_line_**
@@ -80,11 +80,11 @@ class ParserTest : KDocTest() {
                             P(
                                 listOf(
                                     Text("This is "),
-                                    B(listOf(Text("simple"))),
+                                    Strong(listOf(Text("simple"))),
                                     Text(" test of "),
-                                    I(listOf(Text("string"))),
+                                    Em(listOf(Text("string"))),
                                     Text(" Next "),
-                                    B(listOf(I(listOf(Text("line")))))
+                                    Strong(listOf(Em(listOf(Text("line")))))
                                 )
                             )
                         ), name = MARKDOWN_ELEMENT_FILE_NAME
@@ -105,6 +105,39 @@ class ParserTest : KDocTest() {
                 Description(
                     CustomDocTag(
                         listOf(P(listOf(Text("This is simple text with: colon!")))),
+                        name = MARKDOWN_ELEMENT_FILE_NAME
+                    )
+                )
+            )
+        )
+        executeTest(kdoc, expectedDocumentationNode)
+    }
+
+    @Test
+    fun `CodeBlock with angle brackets`() {
+        val kdoc = """
+        | Here is the code block:
+        | ```
+        | x > y
+        | and
+        | y < x
+        | ```
+        """.trimMargin()
+
+        val expectedDocumentationNode = DocumentationNode(
+            children = listOf(
+                Description(
+                    root = CustomDocTag(
+                        children = listOf(
+                            P(listOf(Text("Here is the code block:"))),
+                            CodeBlock(
+                                children = listOf(
+                                    Text("x > y"), Br,
+                                    Text("and"), Br,
+                                    Text("y < x")
+                                )
+                            )
+                        ),
                         name = MARKDOWN_ELEMENT_FILE_NAME
                     )
                 )
@@ -164,7 +197,7 @@ class ParserTest : KDocTest() {
             listOf(
                 Description(
                     CustomDocTag(
-                        listOf(P(listOf(I(listOf(Text("text")))))),
+                        listOf(P(listOf(Em(listOf(Text("text")))))),
                         name = MARKDOWN_ELEMENT_FILE_NAME
                     )
                 )
@@ -196,7 +229,7 @@ class ParserTest : KDocTest() {
             listOf(
                 Description(
                     CustomDocTag(
-                        listOf(P(listOf(I(listOf(Text("text")))))),
+                        listOf(P(listOf(Em(listOf(Text("text")))))),
                         name = MARKDOWN_ELEMENT_FILE_NAME
                     )
                 )
@@ -206,7 +239,7 @@ class ParserTest : KDocTest() {
     }
 
     @Test
-    fun `Stars as italic bounds`() {
+    fun `Stars as emphasis bounds`() {
         val kdoc = "The abstract syntax tree node for a multiplying expression.  A multiplying\n" +
                 "expression is a binary expression where the operator is a multiplying operator\n" +
                 "such as \"*\", \"/\", or \"mod\".  A simple example would be \"5*x\"."
@@ -222,7 +255,7 @@ class ParserTest : KDocTest() {
                                                 "expression is a binary expression where the operator is a multiplying operator " +
                                                 "such as \""
                                     ),
-                                    I(listOf(Text("\", \"/\", or \"mod\".  A simple example would be \"5"))),
+                                    Em(listOf(Text("\", \"/\", or \"mod\".  A simple example would be \"5"))),
                                     Text("x\".")
                                 )
                             )
@@ -235,7 +268,7 @@ class ParserTest : KDocTest() {
     }
 
     @Test
-    fun `Stars as bold bounds`() {
+    fun `Stars as strong bounds`() {
         val kdoc = "The abstract syntax tree node for a multiplying expression.  A multiplying\n" +
                 "expression is a binary expression where the operator is a multiplying operator\n" +
                 "such as \"**\", \"/\", or \"mod\".  A simple example would be \"5**x\"."
@@ -251,7 +284,7 @@ class ParserTest : KDocTest() {
                                                 "expression is a binary expression where the operator is a multiplying operator " +
                                                 "such as \""
                                     ),
-                                    B(listOf(Text("\", \"/\", or \"mod\".  A simple example would be \"5"))),
+                                    Strong(listOf(Text("\", \"/\", or \"mod\".  A simple example would be \"5"))),
                                     Text("x\".")
                                 )
                             )
@@ -334,7 +367,7 @@ class ParserTest : KDocTest() {
     }
 
     @Test
-    fun `Unordered list with Bold`() {
+    fun `Unordered list with Strong`() {
         val kdoc = """
         | * list **item** 1
         |  continue 1
@@ -353,7 +386,7 @@ class ParserTest : KDocTest() {
                                             P(
                                                 listOf(
                                                     Text("list "),
-                                                    B(listOf(Text("item"))),
+                                                    Strong(listOf(Text("item"))),
                                                     Text(" 1 continue 1")
                                                 )
                                             )
@@ -364,7 +397,7 @@ class ParserTest : KDocTest() {
                                             P(
                                                 listOf(
                                                     Text("list "),
-                                                    B(listOf(Text("item"))),
+                                                    Strong(listOf(Text("item"))),
                                                     Text(" 2 continue 2")
                                                 )
                                             )
@@ -510,7 +543,7 @@ class ParserTest : KDocTest() {
     }
 
     @Test
-    fun `Ordered list with Bold`() {
+    fun `Ordered list with Strong`() {
         val kdoc = """
         | 1. list **item** 1
         |  continue 1
@@ -529,7 +562,7 @@ class ParserTest : KDocTest() {
                                             P(
                                                 listOf(
                                                     Text("list "),
-                                                    B(listOf(Text("item"))),
+                                                    Strong(listOf(Text("item"))),
                                                     Text(" 1 continue 1")
                                                 )
                                             )
@@ -540,7 +573,7 @@ class ParserTest : KDocTest() {
                                             P(
                                                 listOf(
                                                     Text("list "),
-                                                    B(listOf(Text("item"))),
+                                                    Strong(listOf(Text("item"))),
                                                     Text(" 2 continue 2")
                                                 )
                                             )
@@ -682,7 +715,6 @@ class ParserTest : KDocTest() {
         executeTest(kdoc, expectedDocumentationNode)
     }
 
-    @Ignore //TODO: ATX_2 to ATX_6 and sometimes ATX_1 from jetbrains parser consumes white space. Need to handle it in their library
     @Test
     fun `All headers`() {
         val kdoc = """
@@ -725,7 +757,7 @@ class ParserTest : KDocTest() {
     }
 
     @Test
-    fun `Bold New Line Bold`() {
+    fun `Strong New Line Strong`() {
         val kdoc = """
         | **line 1**\
         | **line 2**
@@ -737,9 +769,9 @@ class ParserTest : KDocTest() {
                         listOf(
                             P(
                                 listOf(
-                                    B(listOf(Text("line 1"))),
+                                    Strong(listOf(Text("line 1"))),
                                     Br,
-                                    B(listOf(Text("line 2")))
+                                    Strong(listOf(Text("line 2")))
                                 )
                             )
                         ), name = MARKDOWN_ELEMENT_FILE_NAME
@@ -868,7 +900,382 @@ class ParserTest : KDocTest() {
         executeTest(kdoc, expectedDocumentationNode)
     }
 
-    @Ignore //TODO: Again ATX_1 consumes white space
+    @Test
+    fun `Blockquote right after text`() {
+        val kdoc = """
+        | text
+        | > quote
+         """.trimMargin()
+
+        val expectedDocumentationNode = DocumentationNode(
+            listOf(
+                Description(
+                    CustomDocTag(
+                        listOf(
+                            P(listOf(Text("text"))),
+                            BlockQuote(listOf(P(listOf(Text("quote")))))
+                        ), name = MARKDOWN_ELEMENT_FILE_NAME
+                    )
+                )
+            )
+        )
+        executeTest(kdoc, expectedDocumentationNode)
+    }
+
+    @Test
+    fun `Blockquote right after text inside codeblock`() {
+        val kdoc = """
+        | ```md
+        | text
+        | > quote
+        | > quote
+        | ```
+         """.trimMargin()
+
+        val expectedDocumentationNode = DocumentationNode(
+            listOf(
+                Description(
+                    CustomDocTag(
+                        listOf(
+                            CodeBlock(
+                                listOf(
+                                    Text("text"), Br,
+                                    Text("> quote"), Br,
+                                    Text("> quote")
+                                ),
+                                params = mapOf("lang" to "md")
+                            ),
+                        ), name = MARKDOWN_ELEMENT_FILE_NAME
+                    )
+                )
+            )
+        )
+        executeTest(kdoc, expectedDocumentationNode)
+    }
+
+    @Test
+    fun `Blockquote with formatting should merge text around inline elements`() {
+        val kdoc = """
+        | > text **bold** text
+        | > more text
+        """.trimMargin()
+        val expectedDocumentationNode = DocumentationNode(
+            listOf(
+                Description(
+                    CustomDocTag(
+                        listOf(
+                            BlockQuote(
+                                listOf(
+                                    P(
+                                        listOf(
+                                            Text("text "),
+                                            Strong(listOf(Text("bold"))),
+                                            Text(" text more text")
+                                        )
+                                    )
+                                )
+                            )
+                        ), name = MARKDOWN_ELEMENT_FILE_NAME
+                    )
+                )
+            )
+        )
+        executeTest(kdoc, expectedDocumentationNode)
+    }
+
+    @Test
+    fun `Blockquote with three lines should merge all text`() {
+        val kdoc = """
+        | > line 1
+        | > line 2
+        | > line 3
+        """.trimMargin()
+        val expectedDocumentationNode = DocumentationNode(
+            listOf(
+                Description(
+                    CustomDocTag(
+                        listOf(
+                            BlockQuote(
+                                listOf(
+                                    P(listOf(Text("line 1 line 2 line 3")))
+                                )
+                            )
+                        ), name = MARKDOWN_ELEMENT_FILE_NAME
+                    )
+                )
+            )
+        )
+        executeTest(kdoc, expectedDocumentationNode)
+    }
+
+    @Test
+    fun `Blockquote triple nested`() {
+        val kdoc = """
+        | > level 1
+        | >> level 2
+        | >>> level 3
+        """.trimMargin()
+        val expectedDocumentationNode = DocumentationNode(
+            listOf(
+                Description(
+                    CustomDocTag(
+                        listOf(
+                            BlockQuote(
+                                listOf(
+                                    P(listOf(Text("level 1"))),
+                                    BlockQuote(
+                                        listOf(
+                                            P(listOf(Text("level 2"))),
+                                            BlockQuote(
+                                                listOf(
+                                                    P(listOf(Text("level 3")))
+                                                )
+                                            )
+                                        )
+                                    )
+                                )
+                            )
+                        ), name = MARKDOWN_ELEMENT_FILE_NAME
+                    )
+                )
+            )
+        )
+        executeTest(kdoc, expectedDocumentationNode)
+    }
+
+    @Test
+    fun `Blockquote with code span should not merge across it`() {
+        val kdoc = """
+        | > before `code` after
+        | > more text
+        """.trimMargin()
+        val expectedDocumentationNode = DocumentationNode(
+            listOf(
+                Description(
+                    CustomDocTag(
+                        listOf(
+                            BlockQuote(
+                                listOf(
+                                    P(
+                                        listOf(
+                                            Text("before "),
+                                            CodeInline(listOf(Text("code"))),
+                                            Text(" after more text")
+                                        )
+                                    )
+                                )
+                            )
+                        ), name = MARKDOWN_ELEMENT_FILE_NAME
+                    )
+                )
+            )
+        )
+        executeTest(kdoc, expectedDocumentationNode)
+    }
+
+    @Test
+    fun `Blockquote with link should merge text around it`() {
+        val kdoc = """
+        | > before [link](http://example.com) after
+        | > more text
+        """.trimMargin()
+        val expectedDocumentationNode = DocumentationNode(
+            listOf(
+                Description(
+                    CustomDocTag(
+                        listOf(
+                            BlockQuote(
+                                listOf(
+                                    P(
+                                        listOf(
+                                            Text("before "),
+                                            A(
+                                                listOf(Text("link")),
+                                                mapOf("href" to "http://example.com")
+                                            ),
+                                            Text(" after more text")
+                                        )
+                                    )
+                                )
+                            )
+                        ), name = MARKDOWN_ELEMENT_FILE_NAME
+                    )
+                )
+            )
+        )
+        executeTest(kdoc, expectedDocumentationNode)
+    }
+
+    @Test
+    fun `Blockquote with fenced code block`() {
+        val kdoc = """
+        | > Before code
+        | >
+        | > ```kotlin
+        | > val x = 1
+        | > val y = 2
+        | > ```
+        | >
+        | > After code
+         """.trimMargin()
+
+        val expectedDocumentationNode = DocumentationNode(
+            listOf(
+                Description(
+                    CustomDocTag(
+                        listOf(
+                            BlockQuote(
+                                listOf(
+                                    P(listOf(Text("Before code"))),
+                                    CodeBlock(
+                                        listOf(
+                                            Text("val x = 1"), Br,
+                                            Text("val y = 2")
+                                        ),
+                                        params = mapOf("lang" to "kotlin")
+                                    ),
+                                    P(listOf(Text("After code")))
+                                )
+                            )
+                        ), name = MARKDOWN_ELEMENT_FILE_NAME
+                    )
+                )
+            )
+        )
+        executeTest(kdoc, expectedDocumentationNode)
+    }
+
+    @Test
+    fun `Blockquote with unordered list`() {
+        val kdoc = """
+        | > Shopping list:
+        | >
+        | > * Apples
+        | > * Oranges
+        | >     * Blood oranges
+        | >     * Mandarins
+        | > * Bananas
+         """.trimMargin()
+
+        val expectedDocumentationNode = DocumentationNode(
+            listOf(
+                Description(
+                    CustomDocTag(
+                        listOf(
+                            BlockQuote(
+                                listOf(
+                                    P(listOf(Text("Shopping list:"))),
+                                    Ul(
+                                        listOf(
+                                            Li(listOf(P(listOf(Text("Apples"))))),
+                                            Li(listOf(P(listOf(Text("Oranges"))))),
+                                            Ul(
+                                                listOf(
+                                                    Li(listOf(P(listOf(Text("Blood oranges"))))),
+                                                    Li(listOf(P(listOf(Text("Mandarins")))))
+                                                )
+                                            ),
+                                            Li(listOf(P(listOf(Text("Bananas")))))
+                                        )
+                                    )
+                                )
+                            )
+                        ), name = MARKDOWN_ELEMENT_FILE_NAME
+                    )
+                )
+            )
+        )
+        executeTest(kdoc, expectedDocumentationNode)
+    }
+
+    @Test
+    fun `Blockquote with ordered list`() {
+        val kdoc = """
+        | > Steps:
+        | >
+        | > 3. Prepare
+        | > 4. Run
+        | >     1. Build
+        | >     2. Test
+        | > 5. Publish
+         """.trimMargin()
+
+        val expectedDocumentationNode = DocumentationNode(
+            listOf(
+                Description(
+                    CustomDocTag(
+                        listOf(
+                            BlockQuote(
+                                listOf(
+                                    P(listOf(Text("Steps:"))),
+                                    Ol(
+                                        listOf(
+                                            Li(listOf(P(listOf(Text("Prepare"))))),
+                                            Li(listOf(P(listOf(Text("Run"))))),
+                                            Ol(
+                                                listOf(
+                                                    Li(listOf(P(listOf(Text("Build"))))),
+                                                    Li(listOf(P(listOf(Text("Test")))))
+                                                ),
+                                                mapOf("start" to "1")
+                                            ),
+                                            Li(listOf(P(listOf(Text("Publish")))))
+                                        ),
+                                        mapOf("start" to "3")
+                                    )
+                                )
+                            )
+                        ), name = MARKDOWN_ELEMENT_FILE_NAME
+                    )
+                )
+            )
+        )
+        executeTest(kdoc, expectedDocumentationNode)
+    }
+
+    @Test
+    fun `Blockquote with list containing code block`() {
+        val kdoc = """
+        | > * Item with code:
+        | >
+        | >     ```kotlin
+        | >     println("quoted")
+        | >     ```
+        | >
+        | > * Next item
+         """.trimMargin()
+
+        val expectedDocumentationNode = DocumentationNode(
+            listOf(
+                Description(
+                    CustomDocTag(
+                        listOf(
+                            BlockQuote(
+                                listOf(
+                                    Ul(
+                                        listOf(
+                                            Li(
+                                                listOf(
+                                                    P(listOf(Text("Item with code:"))),
+                                                    CodeBlock(
+                                                        listOf(Text("  println(\"quoted\")")),
+                                                        params = mapOf("lang" to "kotlin")
+                                                    ),
+                                                )
+                                            ),
+                                            Li(listOf(P(listOf(Text("Next item")))))
+                                        )
+                                    )
+                                )
+                            )
+                        ), name = MARKDOWN_ELEMENT_FILE_NAME
+                    )
+                )
+            )
+        )
+        executeTest(kdoc, expectedDocumentationNode)
+    }
+
     @Test
     fun `Blockquote nested with fancy text enhancement`() {
         val kdoc = """
@@ -894,8 +1301,8 @@ class ParserTest : KDocTest() {
                                     P(
                                         listOf(
                                             Text("text "),
-                                            B(listOf(Text("1"))),
-                                            Text("\ntext 2")
+                                            Strong(listOf(Text("1"))),
+                                            Text(" text 2")
                                         )
                                     ),
                                     BlockQuote(
@@ -920,6 +1327,45 @@ class ParserTest : KDocTest() {
                             BlockQuote(
                                 listOf(
                                     P(listOf(Text("Quote")))
+                                )
+                            )
+                        ), name = MARKDOWN_ELEMENT_FILE_NAME
+                    )
+                )
+            )
+        )
+        executeTest(kdoc, expectedDocumentationNode)
+    }
+
+    @Test
+    fun `List containing code block`() {
+        val kdoc = """
+        | * Item with code:
+        |
+        |     ```kotlin
+        |     println("quoted")
+        |     ```
+        |
+        | * Next item
+         """.trimMargin()
+
+        val expectedDocumentationNode = DocumentationNode(
+            listOf(
+                Description(
+                    CustomDocTag(
+                        listOf(
+                            Ul(
+                                listOf(
+                                    Li(
+                                        listOf(
+                                            P(listOf(Text("Item with code:"))),
+                                            CodeBlock(
+                                                listOf(Text("  println(\"quoted\")")),
+                                                params = mapOf("lang" to "kotlin")
+                                            ),
+                                        )
+                                    ),
+                                    Li(listOf(P(listOf(Text("Next item")))))
                                 )
                             )
                         ), name = MARKDOWN_ELEMENT_FILE_NAME
@@ -1169,6 +1615,9 @@ class ParserTest : KDocTest() {
     fun `Various links`() {
         val kdoc = """
         | [I'm an inline-style link](https://www.google.com)
+        | 
+        | [I'm an inline-style link with
+        | a newline](https://www.google.com)
         |
         | [I'm an inline-style link with title](https://www.google.com "Google's Homepage")
         |
@@ -1197,6 +1646,14 @@ class ParserTest : KDocTest() {
                                 listOf(
                                     A(
                                         listOf(Text("I'm an inline-style link")),
+                                        mapOf("href" to "https://www.google.com")
+                                    )
+                                )
+                            ),
+                            P(
+                                listOf(
+                                    A(
+                                        listOf(Text("I'm an inline-style link with a newline")),
                                         mapOf("href" to "https://www.google.com")
                                     )
                                 )
@@ -1303,8 +1760,35 @@ class ParserTest : KDocTest() {
     }
 
     @Test
-    fun `Bold + italic + link`() {
-        val kdoc = "It's very easy to make some words **bold** and other words *italic* with Markdown.\n" +
+    fun `image with a newline`() {
+        val kdoc = "![Sample\nimage](https://www.google.pl/images/branding/googlelogo/1x/googlelogo_color_272x92dp.png)"
+        val expectedDocumentationNode = DocumentationNode(
+            listOf(
+                Description(
+                    CustomDocTag(
+                        listOf(
+                            P(
+                                listOf(
+                                    Img(
+                                        emptyList(),
+                                        mapOf(
+                                            "href" to "https://www.google.pl/images/branding/googlelogo/1x/googlelogo_color_272x92dp.png",
+                                            "alt" to "Sample\nimage"
+                                        )
+                                    )
+                                )
+                            )
+                        ), name = MARKDOWN_ELEMENT_FILE_NAME
+                    )
+                )
+            )
+        )
+        executeTest(kdoc, expectedDocumentationNode)
+    }
+
+    @Test
+    fun `Strong + emphasis + link`() {
+        val kdoc = "It's very easy to make some words **strong** and other words *emphasis* with Markdown.\n" +
                 "You can even [link to Google!](http://google.com)"
         val expectedDocumentationNode = DocumentationNode(
             listOf(
@@ -1314,9 +1798,9 @@ class ParserTest : KDocTest() {
                             P(
                                 listOf(
                                     Text("It's very easy to make some words "),
-                                    B(listOf(Text("bold"))),
+                                    Strong(listOf(Text("strong"))),
                                     Text(" and other words "),
-                                    I(listOf(Text("italic"))),
+                                    Em(listOf(Text("emphasis"))),
                                     Text(" with Markdown. You can even "),
                                     A(listOf(Text("link to Google!")), mapOf("href" to "http://google.com"))
                                 )
@@ -1622,7 +2106,7 @@ class ParserTest : KDocTest() {
                 Text("second "),
                 Strikethrough(listOf(Text("header"))),
                 Text("   in a "),
-                B(listOf(Text("long"))),
+                Strong(listOf(Text("long"))),
                 Text(" sentence ending     with whitespaces")
             )),
             H3(listOf(Text("third      header"))),

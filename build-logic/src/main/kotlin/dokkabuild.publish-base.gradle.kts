@@ -1,25 +1,19 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 plugins {
+    id("dokkabuild.base")
     `maven-publish`
     signing
+    id("dokkabuild.dev-maven-publish")
 }
 
 publishing {
     repositories {
         maven {
-            name = "mavenCentral"
-            url = uri("https://oss.sonatype.org/service/local/staging/deploy/maven2/")
-            credentials {
-                username = System.getenv("DOKKA_SONATYPE_USER")
-                password = System.getenv("DOKKA_SONATYPE_PASSWORD")
-            }
-        }
-        maven {
             name = "spaceDev"
-            url = uri("https://maven.pkg.jetbrains.space/kotlin/p/dokka/dev")
+            url = uri("https://packages.jetbrains.team/maven/p/kt/dokka-dev")
             credentials {
                 username = System.getenv("DOKKA_SPACE_PACKAGES_USER")
                 password = System.getenv("DOKKA_SPACE_PACKAGES_SECRET")
@@ -27,18 +21,11 @@ publishing {
         }
         maven {
             name = "spaceTest"
-            url = uri("https://maven.pkg.jetbrains.space/kotlin/p/dokka/test")
+            url = uri("https://packages.jetbrains.team/maven/p/kt/dokka-test")
             credentials {
                 username = System.getenv("DOKKA_SPACE_PACKAGES_USER")
                 password = System.getenv("DOKKA_SPACE_PACKAGES_SECRET")
             }
-        }
-        // Publish to a project-local Maven directory, for verification. To test, run:
-        // ./gradlew publishAllPublicationsToProjectLocalRepository
-        // and check $rootDir/build/maven-project-local
-        maven {
-            name = "projectLocal"
-            url = uri(rootProject.layout.buildDirectory.dir("maven-project-local"))
         }
     }
 
@@ -80,7 +67,9 @@ signing {
         System.getenv("DOKKA_SIGN_KEY_PASSPHRASE")?.takeIf(String::isNotBlank),
     )
     sign(publishing.publications)
-    setRequired(provider { !project.version.toString().endsWith("-SNAPSHOT") })
+    // no signing should be required for locally published artifacts,
+    // as they are used for manual testing and running integration tests only
+    setRequired(provider { gradle.taskGraph.allTasks.any { it is PublishToMavenRepository } })
 }
 
 // This is a hack for a Gradle 8 problem, see https://github.com/gradle/gradle/issues/26091

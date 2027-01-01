@@ -1,5 +1,5 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 package org.jetbrains.dokka.base.transformers.documentables
@@ -62,33 +62,7 @@ internal class ReportUndocumentedTransformer : DocumentableTransformer {
         sourceSet: DokkaSourceSet
     ) {
         if (isUndocumented(documentable, sourceSet)) {
-            val documentableDescription = with(documentable) {
-                buildString {
-                    dri.packageName?.run {
-                        append(this)
-                        append("/")
-                    }
-
-                    dri.classNames?.run {
-                        append(this)
-                        append("/")
-                    }
-
-                    dri.callable?.run {
-                        append(name)
-                        append("/")
-                        append(signature())
-                        append("/")
-                    }
-
-                    val sourceSetName = sourceSet.displayName
-                    if (sourceSetName != null.toString()) {
-                        append(" ($sourceSetName)")
-                    }
-                }
-            }
-
-            context.logger.warn("Undocumented: $documentableDescription")
+            context.logger.warn("Undocumented: ${documentable.sourceSetAwareDescription(setOf(sourceSet))}")
         }
     }
 

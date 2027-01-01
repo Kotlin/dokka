@@ -1,5 +1,5 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 import dokkabuild.overridePublicationArtifactId
@@ -16,7 +16,7 @@ dependencies {
     implementation("org.jetbrains.dokka:dokka-core")
     implementation(libs.kotlinx.cli)
 
-    testImplementation(kotlin("test"))
+    testImplementation(libs.kotlin.test)
 }
 
 tasks.shadowJar {

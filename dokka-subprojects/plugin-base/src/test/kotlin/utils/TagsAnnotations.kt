@@ -1,5 +1,5 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 package utils
@@ -8,9 +8,7 @@ import org.junit.jupiter.api.Tag
 
 
 /**
- * Run a test only for descriptors, not symbols.
- *
- * In theory, these tests can be fixed
+ * Tests that pass with PSI-based Java analysis but fail with symbol-based Java analysis.
  */
 @Target(
     AnnotationTarget.CLASS,
@@ -21,13 +19,12 @@ import org.junit.jupiter.api.Tag
 @Retention(
     AnnotationRetention.RUNTIME
 )
-@Tag("onlyDescriptors")
-annotation class OnlyDescriptors(val reason: String = "")
+@Tag("onlyJavaPsi")
+annotation class OnlyJavaPsi(val reason: String = "")
 
 /**
- * Run a test only for descriptors, not symbols.
- *
- * These tests cannot be fixed until Analysis API does not support MPP
+ * Tests that pass with symbol-based Java analysis (AA) but fail with PSI-based Java analysis.
+ * These tests verify AA-specific behavior that differs from PSI (e.g., Kotlin modality vs JVM bytecode modality).
  */
 @Target(
     AnnotationTarget.CLASS,
@@ -38,5 +35,5 @@ annotation class OnlyDescriptors(val reason: String = "")
 @Retention(
     AnnotationRetention.RUNTIME
 )
-@Tag("onlyDescriptorsMPP")
-annotation class OnlyDescriptorsMPP(val reason: String = "")
+@Tag("onlyJavaSymbols")
+annotation class OnlyJavaSymbols(val reason: String = "")

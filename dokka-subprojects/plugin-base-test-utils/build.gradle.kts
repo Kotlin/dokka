@@ -1,5 +1,5 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 import dokkabuild.overridePublicationArtifactId
@@ -17,16 +17,12 @@ dependencies {
 
     api(projects.dokkaSubprojects.analysisKotlinApi)
 
-    // TODO [beresnev] analysis switcher
-    //runtimeOnly(project(path = ":subprojects:analysis-kotlin-symbols", configuration = "shadow"))
-    runtimeOnly(project(path = ":dokka-subprojects:analysis-kotlin-descriptors", configuration = "shadow"))
-
-    implementation(kotlin("reflect"))
+    implementation(libs.kotlin.reflect)
     implementation(libs.jsoup)
 
-    implementation(kotlin("test"))
-    implementation(projects.dokkaSubprojects.coreTestApi)
+    implementation(libs.kotlin.test)
+    implementation(projects.dokkaSubprojects.dokkaTestApi)
 
-    testImplementation(kotlin("test"))
-    testImplementation(projects.dokkaSubprojects.coreTestApi)
+    testImplementation(libs.kotlin.test)
+    testImplementation(projects.dokkaSubprojects.dokkaTestApi)
 }

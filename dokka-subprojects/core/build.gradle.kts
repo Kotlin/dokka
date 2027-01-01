@@ -1,5 +1,5 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 import dokkabuild.overridePublicationArtifactId
@@ -12,7 +12,7 @@ plugins {
 overridePublicationArtifactId("dokka-core")
 
 dependencies {
-    implementation(kotlin("reflect"))
+    implementation(libs.kotlin.reflect)
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.jackson.kotlin)
     implementation(libs.jackson.xml)
@@ -22,19 +22,19 @@ dependencies {
         }
     }
 
-    testImplementation(kotlin("test"))
-    testImplementation(projects.dokkaSubprojects.coreTestApi)
+    testImplementation(libs.kotlin.test)
+    testImplementation(projects.dokkaSubprojects.dokkaTestApi)
 }
 
-tasks {
-    processResources {
-        inputs.property("dokkaVersion", project.version)
-        eachFile {
-            if (name == "dokka-version.properties") {
-                filter { line ->
-                    line.replace("<dokka-version>", project.version.toString())
-                }
-            }
+tasks.processResources {
+    val dokkaVersion = dokkaBuild.projectVersion
+    inputs.property("dokkaVersion", dokkaVersion)
+
+    eachFile {
+        if (name == "dokka-version.properties") {
+            expand(
+                "dokkaVersion" to dokkaVersion.get()
+            )
         }
     }
 }

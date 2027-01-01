@@ -1,5 +1,5 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 package transformers
@@ -7,6 +7,7 @@ package transformers
 import org.jetbrains.dokka.base.testApi.testRunner.BaseAbstractTest
 import org.jetbrains.dokka.model.DEnum
 import org.jetbrains.dokka.model.WithCompanion
+import org.jetbrains.dokka.model.WithTypealiases
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -179,6 +180,27 @@ class SuppressTagFilterTest : BaseAbstractTest() {
             preMergeDocumentablesTransformationStage = { modules ->
                 val testingClass = modules.flatMap { it.packages }.flatMap { it.classlikes }.single()
                 assertNull(testingClass.classlikes.firstOrNull())
+            }
+        }
+    }
+
+    @Test
+    fun `should suppress nested typealias`() {
+        testInline(
+            """
+            |/src/suppressed/Testing.kt
+            |class Testing {
+            |    /**
+            |     * Sample
+            |     * @suppress
+            |     */
+            |    typealias Suppressed = String
+            |}
+            """.trimIndent(), configuration
+        ) {
+            preMergeDocumentablesTransformationStage = { modules ->
+                val testingClass = modules.flatMap { it.packages }.flatMap { it.classlikes }.single() as WithTypealiases
+                assertNull(testingClass.typealiases.firstOrNull())
             }
         }
     }

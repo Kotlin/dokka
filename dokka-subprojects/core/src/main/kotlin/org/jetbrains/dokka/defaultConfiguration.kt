@@ -1,5 +1,5 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 package org.jetbrains.dokka
@@ -57,7 +57,119 @@ public data class DokkaSourceSetImpl(
     override val suppressedFiles: Set<File> = emptySet(),
     override val analysisPlatform: Platform = DokkaDefaults.analysisPlatform,
     override val documentedVisibilities: Set<DokkaConfiguration.Visibility> = DokkaDefaults.documentedVisibilities,
-) : DokkaSourceSet
+    override val suppressAnnotatedWith: Set<String> = DokkaDefaults.suppressAnnotatedWith,
+) : DokkaSourceSet {
+
+    @Suppress("DEPRECATION")
+    @Deprecated("Binary compatibility", level = DeprecationLevel.HIDDEN)
+    public constructor(
+        displayName: String,
+        sourceSetID: DokkaSourceSetID,
+        classpath: List<File>,
+        sourceRoots: Set<File>,
+        dependentSourceSets: Set<DokkaSourceSetID>,
+        samples: Set<File>,
+        includes: Set<File>,
+        includeNonPublic: Boolean,
+        reportUndocumented: Boolean,
+        skipEmptyPackages: Boolean,
+        skipDeprecated: Boolean,
+        jdkVersion: Int,
+        sourceLinks: Set<SourceLinkDefinitionImpl>,
+        perPackageOptions: List<PackageOptionsImpl>,
+        externalDocumentationLinks: Set<ExternalDocumentationLinkImpl>,
+        languageVersion: String?,
+        apiVersion: String?,
+        noStdlibLink: Boolean,
+        noJdkLink: Boolean,
+        suppressedFiles: Set<File>,
+        analysisPlatform: Platform,
+        documentedVisibilities: Set<DokkaConfiguration.Visibility>,
+    ) : this(
+        displayName = displayName,
+        sourceSetID = sourceSetID,
+        classpath = classpath,
+        sourceRoots = sourceRoots,
+        dependentSourceSets = dependentSourceSets,
+        samples = samples,
+        includes = includes,
+        includeNonPublic = includeNonPublic,
+        reportUndocumented = reportUndocumented,
+        skipEmptyPackages = skipEmptyPackages,
+        skipDeprecated = skipDeprecated,
+        jdkVersion = jdkVersion,
+        sourceLinks = sourceLinks,
+        perPackageOptions = perPackageOptions,
+        externalDocumentationLinks = externalDocumentationLinks,
+        languageVersion = languageVersion,
+        apiVersion = apiVersion,
+        noStdlibLink = noStdlibLink,
+        noJdkLink = noJdkLink,
+        suppressedFiles = suppressedFiles,
+        analysisPlatform = analysisPlatform,
+        documentedVisibilities = documentedVisibilities,
+        suppressAnnotatedWith = DokkaDefaults.suppressAnnotatedWith
+    )
+
+    @Suppress("DEPRECATION")
+    @Deprecated("Binary compatibility", level = DeprecationLevel.HIDDEN)
+    public fun copy(
+        displayName: String,
+        sourceSetID: DokkaSourceSetID,
+        classpath: List<File>,
+        sourceRoots: Set<File>,
+        dependentSourceSets: Set<DokkaSourceSetID>,
+        samples: Set<File>,
+        includes: Set<File>,
+        includeNonPublic: Boolean,
+        reportUndocumented: Boolean,
+        skipEmptyPackages: Boolean,
+        skipDeprecated: Boolean,
+        jdkVersion: Int,
+        sourceLinks: Set<SourceLinkDefinitionImpl>,
+        perPackageOptions: List<PackageOptionsImpl>,
+        externalDocumentationLinks: Set<ExternalDocumentationLinkImpl>,
+        languageVersion: String?,
+        apiVersion: String?,
+        noStdlibLink: Boolean,
+        noJdkLink: Boolean,
+        suppressedFiles: Set<File>,
+        analysisPlatform: Platform,
+        documentedVisibilities: Set<DokkaConfiguration.Visibility>,
+    ): DokkaSourceSetImpl = DokkaSourceSetImpl(
+        displayName = displayName,
+        sourceSetID = sourceSetID,
+        classpath = classpath,
+        sourceRoots = sourceRoots,
+        dependentSourceSets = dependentSourceSets,
+        samples = samples,
+        includes = includes,
+        includeNonPublic = includeNonPublic,
+        reportUndocumented = reportUndocumented,
+        skipEmptyPackages = skipEmptyPackages,
+        skipDeprecated = skipDeprecated,
+        jdkVersion = jdkVersion,
+        sourceLinks = sourceLinks,
+        perPackageOptions = perPackageOptions,
+        externalDocumentationLinks = externalDocumentationLinks,
+        languageVersion = languageVersion,
+        apiVersion = apiVersion,
+        noStdlibLink = noStdlibLink,
+        noJdkLink = noJdkLink,
+        suppressedFiles = suppressedFiles,
+        analysisPlatform = analysisPlatform,
+        documentedVisibilities = documentedVisibilities,
+        suppressAnnotatedWith = this.suppressAnnotatedWith
+    )
+
+    override fun equals(other: Any?): Boolean {
+        return sourceSetID == (other as? DokkaSourceSet)?.sourceSetID
+    }
+
+    override fun hashCode(): Int {
+        return sourceSetID.hashCode()
+    }
+}
 
 public data class DokkaModuleDescriptionImpl(
     override val name: String,

@@ -1,5 +1,5 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 package org.jetbrains.dokka.analysis.markdown.jb
@@ -14,6 +14,7 @@ import org.intellij.markdown.flavours.gfm.GFMElementTypes
 import org.intellij.markdown.flavours.gfm.GFMFlavourDescriptor
 import org.intellij.markdown.flavours.gfm.GFMTokenTypes
 import org.intellij.markdown.html.HtmlGenerator
+import org.intellij.markdown.parser.CancellationToken
 import org.jetbrains.dokka.InternalDokkaApi
 import org.jetbrains.dokka.analysis.markdown.jb.factories.DocTagsFromIElementFactory
 import org.jetbrains.dokka.links.DRI
@@ -34,7 +35,10 @@ public open class MarkdownParser(
 
     override fun parseStringToDocNode(extractedString: String): DocTag {
         val gfmFlavourDescriptor = GFMFlavourDescriptor()
-        val markdownAstRoot = IntellijMarkdownParser(gfmFlavourDescriptor).buildMarkdownTreeFromString(extractedString)
+        val markdownAstRoot = IntellijMarkdownParser(
+            flavour = gfmFlavourDescriptor,
+            cancellationToken = CancellationToken.NonCancellable
+        ).buildMarkdownTreeFromString(extractedString as CharSequence)
         destinationLinksMap = getAllDestinationLinks(extractedString, markdownAstRoot).toMap()
         text = extractedString
 
@@ -51,19 +55,18 @@ public open class MarkdownParser(
         when (tagName) {
             "see" -> {
                 val referencedName = content.substringBefore(' ')
-                val dri = externalDri(referencedName)
                 See(
                     parseStringToDocNode(content.substringAfter(' ')),
-                    dri?.fqDeclarationName() ?: referencedName,
-                    dri
+                    referencedName,
+                    externalDri(referencedName)
                 )
             }
             "throws", "exception" -> {
-                val dri = externalDri(content.substringBefore(' '))
+                val referencedName = content.substringBefore(' ')
                 Throws(
                     parseStringToDocNode(content.substringAfter(' ')),
-                    dri?.fqDeclarationName() ?: content.substringBefore(' '),
-                    dri
+                    referencedName,
+                    externalDri(referencedName)
                 )
             }
             else -> super.parseTagWithBody(tagName, content)
@@ -279,9 +282,18 @@ public open class MarkdownParser(
         body = text.substring(node.startOffset, node.endOffset)
     )
 
+    /**
+     * When parsing the following Markdown:
+     * ```text
+     * First line
+     * Second line
+     * ```
+     * Text element will contain: `First line\n Second line`.
+     * But it's still a single paragraph that should be concatenated into a single line.
+     */
     private fun textHandler(node: ASTNode, keepAllFormatting: Boolean) = DocTagsFromIElementFactory.getInstance(
         MarkdownTokenTypes.TEXT,
-        body = text.substring(node.startOffset, node.endOffset).transform(),
+        body = text.substring(node.startOffset, node.endOffset).replace('\n', ' '),
         keepFormatting = keepAllFormatting
     )
 
@@ -429,6 +441,7 @@ public open class MarkdownParser(
             MarkdownTokenTypes.CODE_LINE,
             -> codeLineHandler(node)
             MarkdownTokenTypes.TEXT -> textHandler(node, keepAllFormatting)
+            MarkdownTokenTypes.BLOCK_QUOTE -> emptyList()
             MarkdownElementTypes.MARKDOWN_FILE -> markdownFileHandler(node)
             GFMElementTypes.STRIKETHROUGH -> strikeThroughHandler(node)
             GFMElementTypes.TABLE -> tableHandler(node)
@@ -445,7 +458,62 @@ public open class MarkdownParser(
         this.filterNot { it.type == MarkdownTokenTypes.WHITE_SPACE || it.type == MarkdownTokenTypes.EOL }
 
     private fun List<ASTNode>.evaluateChildren(keepAllFormatting: Boolean = false): List<DocTag> =
-        this.removeUselessTokens().swapImagesThatShouldBeLinks(keepAllFormatting).mergeLeafASTNodes().flatMap { visitNode(it, keepAllFormatting) }
+        this.removeUselessTokens().swapImagesThatShouldBeLinks(keepAllFormatting).mergeLeafASTNodes().flatMap { visitNode(it, keepAllFormatting) }.mergeAdjacentTextNodes()
+
+    /**
+     * Merges adjacent [Text] nodes into a single [Text] node, but only if they have the same [Text.params].
+     *
+     * This is needed because some tokens (like [MarkdownTokenTypes.BLOCK_QUOTE]) act as separators
+     * during AST processing but produce no output (return `emptyList()`), leaving adjacent [Text]
+     * nodes that should logically be one continuous text.
+     *
+     * Text nodes with different params (e.g., HTML comments with `content-type=html`) are kept separate.
+     *
+     * When merging, if one text ends with a space and the next starts with a space,
+     * the duplicate space at the boundary is removed.
+     */
+    private fun List<DocTag>.mergeAdjacentTextNodes(): List<DocTag> {
+        fun canMergeTextWithNext(index: Int): Boolean {
+            if (index + 1 > lastIndex) return false
+            val current = this[index]
+            val next = this[index + 1]
+            return current is Text && next is Text && current.params == next.params
+        }
+
+        fun mergedTextNode(startIndex: Int, endIndex: Int): Text {
+            val first = this[startIndex] as Text
+            if (startIndex == endIndex) return first
+
+            val mergedBody = StringBuilder(first.body)
+            for (i in (startIndex + 1)..endIndex) {
+                val next = (this[i] as Text).body
+                // Avoid double space at the merge boundary
+                if (mergedBody.endsWith(' ') && next.startsWith(' ')) {
+                    mergedBody.append(next, 1, next.length)
+                } else {
+                    mergedBody.append(next)
+                }
+            }
+            return first.copy(body = mergedBody.toString())
+        }
+
+        val result = mutableListOf<DocTag>()
+        var index = 0
+        while (index <= lastIndex) {
+            val current = this[index]
+            if (current !is Text) {
+                result += current
+            } else {
+                val startIndex = index
+                while (canMergeTextWithNext(index)) {
+                    index++
+                }
+                result += mergedTextNode(startIndex, index)
+            }
+            index++
+        }
+        return result
+    }
 
     private fun List<ASTNode>.swapImagesThatShouldBeLinks(keepAllFormatting: Boolean): List<ASTNode> =
         if (keepAllFormatting) {
@@ -480,7 +548,8 @@ public open class MarkdownParser(
         MarkdownTokenTypes.HORIZONTAL_RULE,
         MarkdownTokenTypes.HARD_LINE_BREAK,
         MarkdownTokenTypes.HTML_TAG,
-        MarkdownTokenTypes.HTML_BLOCK_CONTENT
+        MarkdownTokenTypes.HTML_BLOCK_CONTENT,
+        MarkdownTokenTypes.BLOCK_QUOTE
     )
 
     private fun ASTNode.isNotLeaf() = this is CompositeASTNode || this.type in notLeafNodes
@@ -524,11 +593,6 @@ public open class MarkdownParser(
         return LeafASTNode(type, startOffset, endOffset)
     }
 
-    private fun String.transform() = this
-        .replace(Regex("\n\n+"), "")        // Squashing new lines between paragraphs
-        .replace(Regex("\n"), " ")
-        .replace(Regex(" >+ +"), " ")      // Replacement used in blockquotes, get rid of garbage
-
     private fun detailedException(baseMessage: String, node: ASTNode) =
         IllegalStateException(
             baseMessage + " in ${kdocLocation ?: "unspecified location"}, element starts from offset ${node.startOffset} and ends ${node.endOffset}: ${
@@ -551,4 +615,3 @@ public open class MarkdownParser(
         }
     }
 }
-

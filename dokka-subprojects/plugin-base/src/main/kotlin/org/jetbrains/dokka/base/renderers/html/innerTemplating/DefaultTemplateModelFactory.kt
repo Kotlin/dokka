@@ -1,5 +1,5 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 package org.jetbrains.dokka.base.renderers.html.innerTemplating
@@ -7,8 +7,10 @@ package org.jetbrains.dokka.base.renderers.html.innerTemplating
 import freemarker.core.Environment
 import freemarker.template.*
 import kotlinx.html.*
+import kotlinx.html.stream.appendHTML
 import kotlinx.html.stream.createHTML
 import org.jetbrains.dokka.DokkaConfiguration
+import org.jetbrains.dokka.Platform
 import org.jetbrains.dokka.base.DokkaBase
 import org.jetbrains.dokka.base.DokkaBaseConfiguration
 import org.jetbrains.dokka.base.renderers.URIExtension
@@ -76,7 +78,7 @@ public class DefaultTemplateModelFactory(
                 .flatMap { it.sourceSets }
                 .distinct()
                 .sortedBy { it.comparableKey }
-                .map { SourceSetModel(it.name, it.platform.key, it.sourceSetIDs.merged.toString()) }
+                .map { SourceSetModel(it.name, it.platform.modelName, it.sourceSetIDs.merged.toString()) }
                 .toList()
 
             if (sourceSets.isNotEmpty()) {
@@ -85,6 +87,17 @@ public class DefaultTemplateModelFactory(
         }
         return mapper
     }
+
+    private val Platform.modelName: String
+        get() = @Suppress("DEPRECATION") when (this) {
+            Platform.jvm -> "jvm"
+            Platform.js -> "js"
+            Platform.common -> "common"
+            Platform.native -> "native"
+            Platform.wasm -> "wasm"
+            Platform.wasmWasi -> "wasm"
+            Platform.wasmJs -> "wasm"
+        }
 
     override fun buildSharedModel(): TemplateMap {
         val mapper = mutableMapOf<String, Any>()
@@ -102,10 +115,9 @@ public class DefaultTemplateModelFactory(
     private val String.isAbsolute: Boolean
         get() = URI(this).isAbsolute
 
-    private fun Appendable.resourcesForPage(pathToRoot: String, resources: List<String>): Unit =
-        resources.forEach { resource ->
-
-            val resourceHtml = with(createHTML()) {
+    private fun Appendable.resourcesForPage(pathToRoot: String, resources: List<String>) {
+        with(appendHTML()) {
+            resources.forEach { resource ->
                 when {
 
                     resource.URIExtension == "css" ->
@@ -119,20 +131,17 @@ public class DefaultTemplateModelFactory(
                             type = ScriptType.textJavaScript,
                             src = if (resource.isAbsolute) resource else "$pathToRoot$resource"
                         ) {
-                            if (resource == "scripts/main.js" || resource.endsWith("_deferred.js"))
-                                defer = true
-                            else
-                                async = true
+                            when {
+                                resource == "scripts/main.js" || resource == "ui-kit/ui-kit.min.js" || resource.endsWith("_deferred.js") -> defer = true
+                                !resource.endsWith("_blocking.js") -> async = true
+                            }
                         }
 
                     resource.isImage() -> link(href = if (resource.isAbsolute) resource else "$pathToRoot$resource")
-                    else -> null
                 }
             }
-            if (resourceHtml != null) {
-                append(resourceHtml)
-            }
         }
+    }
 
 }
 

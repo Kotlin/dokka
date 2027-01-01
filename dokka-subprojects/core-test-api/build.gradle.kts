@@ -1,5 +1,5 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 import dokkabuild.overridePublicationArtifactId
@@ -13,6 +13,9 @@ overridePublicationArtifactId("dokka-test-api")
 
 dependencies {
     api(projects.dokkaSubprojects.dokkaCore)
+    // for assertions over `DokkaConfiguration/DokkaSourceSet`
+    // it's compileOnly, so it should be able to handle both `junit` and `junit5`
+    compileOnly(libs.kotlin.test)
 
-    implementation(kotlin("reflect"))
+    implementation(libs.kotlin.reflect)
 }

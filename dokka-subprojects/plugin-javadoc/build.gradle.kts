@@ -1,5 +1,5 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 import dokkabuild.overridePublicationArtifactId
@@ -19,17 +19,14 @@ dependencies {
     implementation(projects.dokkaSubprojects.pluginBase)
     implementation(projects.dokkaSubprojects.pluginKotlinAsJava)
 
-    implementation(kotlin("reflect"))
+    implementation(libs.kotlin.reflect)
     implementation(libs.korlibs.template)
     implementation(libs.kotlinx.html)
     implementation(libs.kotlinx.coroutines.core)
 
-    testImplementation(kotlin("test"))
-    symbolsTestConfiguration(project(path = ":dokka-subprojects:analysis-kotlin-symbols", configuration = "shadow"))
-    descriptorsTestConfiguration(project(path = ":dokka-subprojects:analysis-kotlin-descriptors", configuration = "shadow"))
-    testImplementation(projects.dokkaSubprojects.pluginBaseTestUtils) {
-        exclude(module = "analysis-kotlin-descriptors")
-    }
-    testImplementation(projects.dokkaSubprojects.coreTestApi)
+    testImplementation(libs.kotlin.test)
+    symbolsTestImplementation(project(path = ":dokka-subprojects:analysis-kotlin-symbols", configuration = "shadow"))
+    testImplementation(projects.dokkaSubprojects.pluginBaseTestUtils)
+    testImplementation(projects.dokkaSubprojects.dokkaTestApi)
     testImplementation(libs.jsoup)
 }

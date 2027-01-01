@@ -1,19 +1,22 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 package org.jetbrains.dokka.base.translators.documentables
 
 import org.jetbrains.dokka.DokkaConfiguration
+import org.jetbrains.dokka.ExperimentalDokkaApi
 import org.jetbrains.dokka.Platform
 import org.jetbrains.dokka.base.transformers.documentables.InheritorsInfo
 import org.jetbrains.dokka.base.transformers.pages.tags.CustomTagContentProvider
 import org.jetbrains.dokka.links.DRI
-import org.jetbrains.dokka.links.PointingToDeclaration
+import org.jetbrains.dokka.links.PointingToContextParameters
+import org.jetbrains.dokka.links.PointingToGenericParameters
 import org.jetbrains.dokka.model.Documentable
 import org.jetbrains.dokka.model.SourceSetDependent
 import org.jetbrains.dokka.model.WithScope
 import org.jetbrains.dokka.model.doc.*
+import org.jetbrains.dokka.model.doc.Deprecated
 import org.jetbrains.dokka.model.orEmpty
 import org.jetbrains.dokka.model.properties.WithExtraProperties
 import org.jetbrains.dokka.pages.ContentKind
@@ -26,7 +29,7 @@ import kotlin.reflect.full.isSubclassOf
 internal const val KDOC_TAG_HEADER_LEVEL = 4
 
 private val unnamedTagsExceptions: Set<KClass<out TagWrapper>> =
-    setOf(Property::class, Description::class, Constructor::class, Param::class, See::class)
+    setOf(Property::class, Description::class, Constructor::class, Param::class, See::class, Deprecated::class)
 
 internal fun PageContentBuilder.DocumentableContentBuilder.descriptionSectionContent(
     documentable: Documentable,
@@ -112,9 +115,40 @@ internal fun PageContentBuilder.DocumentableContentBuilder.paramsSectionContent(
     val params = tags.withTypeNamed<Param>()
     if (params.isEmpty()) return
 
+    @OptIn(ExperimentalDokkaApi::class)
+    val contextParams = params.mapValues {
+        it.value.filterValues { param -> param.address?.target is PointingToContextParameters }
+    }.filterValues { it.isNotEmpty() }
+    val typeParams = params.mapValues {
+        it.value.filterValues { param -> param.address?.target is PointingToGenericParameters }
+    }.filterValues { it.isNotEmpty() }
+    val otherParams = params - contextParams.keys - typeParams.keys
+
+    paramsSectionContent(
+        sectionName = "Context Parameters",
+        params = contextParams
+    )
+
+    paramsSectionContent(
+        sectionName = "Parameters",
+        params = otherParams
+    )
+
+    paramsSectionContent(
+        sectionName = "Type Parameters",
+        params = typeParams
+    )
+}
+
+internal fun PageContentBuilder.DocumentableContentBuilder.paramsSectionContent(
+    sectionName: String,
+    params: Map<String, SourceSetDependent<Param>>,
+) {
+    if (params.isEmpty()) return
+
     val availableSourceSets = params.availableSourceSets()
     tableSectionContentBlock(
-        blockName = "Parameters",
+        blockName = sectionName,
         kind = ContentKind.Parameters,
         sourceSets = availableSourceSets
     ) {
@@ -204,8 +238,7 @@ internal fun PageContentBuilder.DocumentableContentBuilder.throwsSectionContent(
                 row(sourceSets = setOf(sourceSet)) {
                     group(styles = mainStyles + ContentStyle.RowTitle) {
                         throws.exceptionAddress?.let {
-                            val className = it.takeIf { it.target is PointingToDeclaration }?.classNames
-                            link(text = className ?: throwsName, address = it)
+                            link(text = throwsName, address = it)
                         } ?: text(throwsName)
                     }
                     if (throws.isNotEmpty()) {
@@ -230,7 +263,7 @@ internal fun PageContentBuilder.DocumentableContentBuilder.samplesSectionContent
         group(
             sourceSets = setOf(sourceSet),
             kind = ContentKind.Sample,
-            styles = setOf(TextStyle.Monospace, ContentStyle.RunnableSample),
+            styles = setOf(TextStyle.Monospace),
         ) {
             samples.filter { it.value.isEmpty() || sourceSet in it.value }
                 .forEach { text(text = it.key, sourceSets = setOf(sourceSet)) }
@@ -335,7 +368,13 @@ private fun PageContentBuilder.DocumentableContentBuilder.tableSectionContentBlo
     sourceSets: Set<DokkaConfiguration.DokkaSourceSet> = mainSourcesetData,
     body: PageContentBuilder.TableBuilder.() -> Unit,
 ) {
-    header(KDOC_TAG_HEADER_LEVEL, text = blockName, kind = kind, sourceSets = sourceSets)
+    header(
+        KDOC_TAG_HEADER_LEVEL,
+        text = blockName,
+        kind = kind,
+        sourceSets = sourceSets,
+        styles = setOf(ContentStyle.TableHeader)
+    )
     table(
         kind = kind,
         sourceSets = sourceSets,

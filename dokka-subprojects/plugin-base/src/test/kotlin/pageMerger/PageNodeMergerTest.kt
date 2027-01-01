@@ -1,5 +1,5 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 package pageMerger
@@ -141,7 +141,6 @@ class PageNodeMergerTest : BaseAbstractTest() {
             configuration
         ) {
             pagesTransformationStage = {
-                println(it)
                 val allChildren = it.childrenRec().filterIsInstance<ClasslikePageNode>()
                 val jvmClass = allChildren.filter { it.name == "[jvm]DoNotMerge" }
                 val jsClass = allChildren.filter { it.name == "[js]DoNotMerge" }

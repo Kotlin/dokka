@@ -1,22 +1,35 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 package model
 
 import org.jetbrains.dokka.Platform
+import org.jetbrains.dokka.analysis.kotlin.markdown.MARKDOWN_ELEMENT_FILE_NAME
 import org.jetbrains.dokka.base.transformers.documentables.InheritorsInfo
-import org.jetbrains.dokka.model.DClass
-import org.jetbrains.dokka.model.DFunction
-import org.jetbrains.dokka.model.DInterface
+import org.jetbrains.dokka.links.DRI
+import org.jetbrains.dokka.model.*
+import org.jetbrains.dokka.model.doc.CustomDocTag
+import org.jetbrains.dokka.model.doc.Description
 import org.jetbrains.dokka.model.doc.P
 import org.jetbrains.dokka.model.doc.Text
 import utils.AbstractModelTest
 import utils.assertNotNull
+import utils.comments
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class InheritorsTest : AbstractModelTest("/src/main/kotlin/inheritors/Test.kt", "inheritors") {
+
+    val configuration = dokkaConfiguration {
+        suppressObviousFunctions = false
+        sourceSets {
+            sourceSet {
+                sourceRoots = listOf("src/main/kotlin")
+            }
+        }
+    }
 
     @Test
     fun simple() {
@@ -422,6 +435,372 @@ class InheritorsTest : AbstractModelTest("/src/main/kotlin/inheritors/Test.kt", 
             }
             with((this / "inheritors" / "ArrayDeque2" / "contains").cast<DFunction>()) {
                 documentation.size equals 1
+            }
+        }
+    }
+
+    @Test
+    fun `java nested classes should not be inherited`() {
+        testInline(
+            """
+            |/src/main/kotlin/sample/ParentInKotlin.kt
+            |package sample
+            |class Child: JavaParent()
+            |
+            |/src/main/kotlin/sample/ChildInJava.java
+            |package sample;
+            |public class JavaParent {
+            |    public class InnerJavaParent{}
+            |    public static class NestedJavaParent{}
+            |}
+            """.trimIndent(),
+            configuration
+        ) {
+            documentablesMergingStage = { module ->
+                val childClass = module.packages.flatMap { it.classlikes }
+                    .find { it.name == "Child" } as DClass
+                assertEquals(emptyList(), childClass.classlikes)
+
+                val javaParent = module.packages.flatMap { it.classlikes }
+                    .find { it.name == "JavaParent" } as DClass
+                assertEquals(2, javaParent.classlikes.size)
+            }
+        }
+    }
+    @Test
+    fun `kotlin nested classes should not be inherited`() {
+        testInline(
+            """
+            |/src/main/kotlin/sample/ParentInKotlin.kt
+            |package sample
+            |class KotlinChild: KotlinParent() 
+            |open class KotlinParent {
+            | class NestedClass
+            | inner class InnerClass
+            |}
+            """.trimIndent(),
+            configuration
+        ) {
+            documentablesMergingStage = { module ->
+                val childKotlinClass = module.packages.flatMap { it.classlikes }
+                    .find { it.name == "KotlinChild" } as DClass
+                assertEquals(emptyList(), childKotlinClass.classlikes)
+                val kotlinParent = module.packages.flatMap { it.classlikes }
+                    .find { it.name == "KotlinParent" } as DClass
+                assertEquals(2, kotlinParent.classlikes.size)
+            }
+        }
+    }
+
+    @Test
+    fun `nested classes should not be inherited in an enum entry`() {
+        testInline(
+            """
+            |/src/main/kotlin/sample/ParentInKotlin.kt
+            |package sample
+            |enum class A {
+            |   E;
+            |   class NestedClass
+            |   inner class InnerClass
+            |}
+            """.trimIndent(),
+            configuration
+        ) {
+            documentablesMergingStage = { module ->
+                val enumEntry = module
+                    .dfs { it.name == "E" } as DEnumEntry
+                assertEquals(emptyList(), enumEntry.classlikes)
+                val enumClass = module
+                    .dfs { it.name == "A" } as DEnum
+                assertEquals(2, enumClass.classlikes.size)
+            }
+        }
+    }
+
+    @Test
+    fun `DRI of generic inherited members (fake override) should lead to super member`() {
+        inlineModelTest(
+            """
+                |interface A<T> { fun x(): T }
+                |interface B : A<Int> { }
+                """
+        ) {
+            with((this / "inheritors" / "A" / "x").cast<DFunction>()) {
+                dri.classNames equals "A"
+                dri.packageName equals "inheritors"
+            }
+            with((this / "inheritors" / "B" / "x").cast<DFunction>()) {
+                dri.classNames equals "A"
+                dri.packageName equals "inheritors"
+            }
+        }
+    }
+    @Test
+    fun `DRI of inherited members should lead to super member`() {
+        inlineModelTest(
+            """
+                |interface A { fun x() = 0 }
+                |interface B : A { }
+                """
+        ) {
+            with((this / "inheritors" / "A" / "x").cast<DFunction>()) {
+                dri.classNames equals "A"
+                dri.packageName equals "inheritors"
+            }
+            with((this / "inheritors" / "B" / "x").cast<DFunction>()) {
+                dri.classNames equals "A"
+                dri.packageName equals "inheritors"
+            }
+        }
+    }
+    @Test
+    fun `DRI of generic override members should lead to themself`() {
+        inlineModelTest(
+            """
+                |open class A<T> { open fun x(p: T):T  { return p } }
+                |class B : A<Int>() { override fun x(p: Int): Int = 0 }
+                """
+        ) {
+            with((this / "inheritors" / "A" / "x").cast<DFunction>()) {
+                dri.classNames equals "A"
+                dri.packageName equals "inheritors"
+            }
+            with((this / "inheritors" / "B" / "x").cast<DFunction>()) {
+                dri.classNames equals "B"
+                dri.packageName equals "inheritors"
+            }
+        }
+    }
+
+    @Test
+    fun `substitution override fun and prop (fake override) for override declaration should have the override keyword`() {
+        inlineModelTest(
+            """
+               class A<T>  : C<T>()
+
+                open class C<T> : D<T> {
+                    override fun f(a: T) = 1
+                    override val p: T? = null
+                }
+                
+                interface D<T> {
+                    fun f(a: T) = 0
+                    val p: T? = null
+                }
+            """.trimMargin()
+        ) {
+            with((this / "inheritors" / "A"/ "f").cast<DFunction>()) {
+                name equals "f"
+                extra[AdditionalModifiers]?.content?.values?.firstOrNull()
+                    ?.firstOrNull() equals ExtraModifiers.KotlinOnlyModifiers.Override
+            }
+            with((this / "inheritors" / "C"/ "f").cast<DFunction>()) {
+                name equals "f"
+                extra[AdditionalModifiers]?.content?.values?.firstOrNull()
+                    ?.firstOrNull() equals ExtraModifiers.KotlinOnlyModifiers.Override
+            }
+
+            with((this / "inheritors" / "A"/ "p").cast<DProperty>()) {
+                name equals "p"
+                extra[AdditionalModifiers]?.content?.values?.firstOrNull()
+                    ?.firstOrNull() equals ExtraModifiers.KotlinOnlyModifiers.Override
+            }
+            with((this / "inheritors" / "C"/ "p").cast<DProperty>()) {
+                name equals "p"
+                extra[AdditionalModifiers]?.content?.values?.firstOrNull()
+                    ?.firstOrNull() equals ExtraModifiers.KotlinOnlyModifiers.Override
+            }
+            with((this / "inheritors" / "D"/ "f").cast<DFunction>()) {
+                name equals "f"
+                extra[AdditionalModifiers]?.content?.values?.firstOrNull()?.firstOrNull() equals null
+            }
+        }
+    }
+
+    @Test
+    fun `substitution override (fake override) fun and prop should not have the override modifier`() {
+        inlineModelTest(
+            """
+            |open class Job<T> {
+            |    open fun do1(p: T) = p
+            |    var p: T? = null
+            |}
+            |class GoodJob : Job<Int>()
+        """
+        ) {
+            with((this / "inheritors" / "GoodJob" / "do1").cast<DFunction>()) {
+                name equals "do1"
+                extra[AdditionalModifiers]?.content?.values?.singleOrNull().orEmpty() equals emptySet<ExtraModifiers>()
+            }
+            with((this / "inheritors" / "GoodJob" / "p").cast<DProperty>()) {
+                name equals "p"
+                extra[AdditionalModifiers]?.content?.values?.singleOrNull().orEmpty() equals emptySet<ExtraModifiers>()
+            }
+        }
+    }
+
+    @Test
+    fun `intersection override (fake override) fun and prop should not have the override modifier`() {
+        inlineModelTest(
+            """
+            |interface A { fun x() val p: Int } 
+            |interface B { fun x() val p: Int }  
+            |interface C : A, B
+        """
+        ) {
+            with((this / "inheritors" / "C" / "x").cast<DFunction>()) {
+                name equals "x"
+                extra[AdditionalModifiers]?.content?.values?.singleOrNull().orEmpty() equals emptySet<ExtraModifiers>()
+            }
+            with((this / "inheritors" / "C" / "p").cast<DProperty>()) {
+                name equals "p"
+                extra[AdditionalModifiers]?.content?.values?.singleOrNull().orEmpty() equals emptySet<ExtraModifiers>()
+            }
+        }
+    }
+
+    @Test
+    fun `substitution override (fake override) should have KDoc`() {
+        inlineModelTest(
+            """
+            |open class Job<T> {
+            |   /** some doc */
+            |    open fun do1(p: T) = p
+            |    /** some doc */
+            |    var p: T? = null
+            |}
+            |class GoodJob : Job<Int>()
+        """
+        ) {
+            with((this / "inheritors" / "GoodJob" / "do1").cast<DFunction>()) {
+                name equals "do1"
+                documentation.values.single().children.first() equals Description(
+                    CustomDocTag(
+                        children = listOf(
+                            P(
+                                children = listOf(Text(body = "some doc"))
+                            )
+                        ), name = MARKDOWN_ELEMENT_FILE_NAME
+                    )
+                )
+            }
+            with((this / "inheritors" / "GoodJob" / "p").cast<DProperty>()) {
+                name equals "p"
+                documentation.values.single().children.first() equals Description(
+                    CustomDocTag(
+                        children = listOf(
+                            P(
+                                children = listOf(Text(body = "some doc"))
+                            )
+                        ), name = MARKDOWN_ELEMENT_FILE_NAME
+                    )
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `members implemented by delegation should inherit KDoc`() {
+        inlineModelTest(
+            """
+               |interface CookieJar {
+               |    /**
+               |    * Saves cookies
+               |     */
+               |    fun saveFromResponse(url: String)
+               |}
+               |
+               |class JavaNetCookieJar private constructor(
+               |    delegate: CookieJarImpl,
+               |) : CookieJar by delegate
+            """.trimMargin()
+        ) {
+            with((this / "inheritors" / "JavaNetCookieJar"/ "saveFromResponse").cast<DFunction>()) {
+                name equals "saveFromResponse"
+                documentation.values.single().children.first() equals Description(
+                    CustomDocTag(
+                        children = listOf(
+                            P(
+                                children = listOf(Text(body = "Saves cookies"))
+                            )
+                        ), name = MARKDOWN_ELEMENT_FILE_NAME
+                    )
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `intersection overridden should have KDoc and correct DRI`() {
+        inlineModelTest(
+            """
+            |open class FirstParent {
+            |    fun basicMethod() = "OK"
+            |    /**
+            |    * Some doc
+            |    */
+            |    override fun toString(): String {
+            |        return super.toString()
+            |    }
+            |}
+            |
+            |interface ISecondParent {}
+            |
+            |class ChildWithOneParent : FirstParent()
+            |class ChildWithTwoParent : FirstParent(), ISecondParent
+        """
+        ) {
+            with((this / "inheritors" / "ChildWithTwoParent" / "toString").cast<DFunction>()) {
+                comments() equals "Some doc\n"
+                dri equals DRI("inheritors", "FirstParent", org.jetbrains.dokka.links.Callable("toString", null, emptyList()) )
+            }
+        }
+    }
+
+    @Test
+    fun `fake intersected and overridden fake fun should have correct DRI`() {
+        inlineModelTest(
+            """
+            |class NamedDomainObjectContainerScope<T : Any> 
+            | : NamedDomainObjectContainerDelegate<T>(), PolymorphicDomainObjectContainer<T> 
+            | 
+            |abstract class NamedDomainObjectContainerDelegate<T : Any> : NamedDomainObjectContainer<T> {
+            |  override fun getNamer(): T? = null
+            |}
+            |
+            |interface PolymorphicDomainObjectContainer<T>: NamedDomainObjectContainer<T>
+            |
+            |interface NamedDomainObjectContainer<T> {
+            |  fun getNamer(): T?  = null
+            |}
+        """
+        ) {
+            with((this / "inheritors" / "NamedDomainObjectContainerScope" / "getNamer").cast<DFunction>()) {
+                dri equals DRI("inheritors", "NamedDomainObjectContainerDelegate", org.jetbrains.dokka.links.Callable("getNamer", null, emptyList()) )
+            }
+        }
+    }
+
+    @Test
+    fun `fake intersected and overridden fake property should have correct DRI`() {
+        inlineModelTest(
+            """
+            |class NamedDomainObjectContainerScope<T : Any> 
+            | : NamedDomainObjectContainerDelegate<T>(), PolymorphicDomainObjectContainer<T> 
+            | 
+            |abstract class NamedDomainObjectContainerDelegate<T : Any> : NamedDomainObjectContainer<T> {
+            |  override var namer: T? = null
+            |}
+            |
+            |interface PolymorphicDomainObjectContainer<T>: NamedDomainObjectContainer<T>
+            |
+            |interface NamedDomainObjectContainer<T> {
+            |  var namer: T?  = null
+            |}
+        """
+        ) {
+            with((this / "inheritors" / "NamedDomainObjectContainerScope" / "namer").cast<DProperty>()) {
+                dri equals DRI("inheritors", "NamedDomainObjectContainerDelegate", org.jetbrains.dokka.links.Callable("namer", null, emptyList(), isProperty = true) )
             }
         }
     }

@@ -1,5 +1,5 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 import org.jetbrains.dokka.gradle.DokkaTask
@@ -10,14 +10,12 @@ plugins {
     id("org.jetbrains.dokka")
 }
 
-apply(from = "../template.root.gradle.kts")
-
 kotlin {
     jvm()
     linuxX64("linux")
     macosX64("macos")
-    js(IR) // Starting with Kotlin 1.9.0, using compiler types LEGACY or BOTH leads to an error.
-    //TODO Add wasm when kx.coroutines will be supported and published into the main repo
+    js()
+
     sourceSets {
         val commonMain by sourceSets.getting
         val linuxMain by sourceSets.getting

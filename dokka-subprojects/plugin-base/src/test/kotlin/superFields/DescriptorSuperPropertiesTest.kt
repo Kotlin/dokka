@@ -1,5 +1,5 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 package superFields
@@ -10,7 +10,6 @@ import org.jetbrains.dokka.links.DRI
 import org.jetbrains.dokka.model.InheritedMember
 import org.jetbrains.dokka.model.IsVar
 import org.jetbrains.dokka.model.KotlinVisibility
-import utils.OnlyDescriptors
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -144,8 +143,7 @@ class DescriptorSuperPropertiesTest : BaseAbstractTest() {
     }
 
     @Test
-    @OnlyDescriptors("Incorrect test, see https://github.com/Kotlin/dokka/issues/3128")
-    fun `should have special getter and setter names for boolean property inherited from java`() {
+    fun `should have special getter, setter and property names for boolean property inherited from java`() {
         testInline(
             """
             |/src/test/A.java
@@ -164,7 +162,7 @@ class DescriptorSuperPropertiesTest : BaseAbstractTest() {
         ) {
             documentablesMergingStage = { module ->
                 val kotlinProperties = module.packages.single().classlikes.single { it.name == "B" }.properties
-                val boolProperty = kotlinProperties.single { it.name == "bool" }
+                val boolProperty = kotlinProperties.single { it.name == "isBool" }
 
                 val getter = boolProperty.getter
                 assertNotNull(getter)
@@ -178,10 +176,8 @@ class DescriptorSuperPropertiesTest : BaseAbstractTest() {
             }
         }
     }
-
-    @OnlyDescriptors("Incorrect test, see https://github.com/Kotlin/dokka/issues/3128")
     @Test
-    fun `kotlin inheriting java should not append anything since field is public api`() {
+    fun `kotlin inheriting java should have a synthetic property whenever field is public api`() {
         val configuration = dokkaConfiguration {
             sourceSets {
                 sourceSet {
@@ -216,12 +212,15 @@ class DescriptorSuperPropertiesTest : BaseAbstractTest() {
                 val testedClass = module.packages.single().classlikes.single { it.name == "B" }
                 val property = testedClass.properties.single { it.name == "a" }
 
-                assertNull(property.getter)
-                assertNull(property.setter)
-                assertEquals(2, testedClass.functions.size)
+                assertNotNull(property.getter)
+                assertNotNull(property.setter)
 
-                assertEquals("getA", testedClass.functions[0].name)
-                assertEquals("setA", testedClass.functions[1].name)
+
+                assertEquals("getA", property.getter?.name)
+                assertEquals("setA", property.setter?.name)
+
+
+                assertEquals(0, testedClass.functions.size)
 
                 val inheritedFrom = property.extra[InheritedMember]?.inheritedFrom?.values?.single()
                 assertEquals(DRI(packageName = "test", classNames = "A"), inheritedFrom)

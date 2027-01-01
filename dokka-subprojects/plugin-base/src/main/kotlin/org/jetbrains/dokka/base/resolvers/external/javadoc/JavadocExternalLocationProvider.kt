@@ -1,15 +1,12 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 package org.jetbrains.dokka.base.resolvers.external.javadoc
 
 import org.jetbrains.dokka.base.resolvers.external.DefaultExternalLocationProvider
 import org.jetbrains.dokka.base.resolvers.shared.ExternalDocumentation
-import org.jetbrains.dokka.links.Callable
-import org.jetbrains.dokka.links.DRI
-import org.jetbrains.dokka.links.DRIExtraContainer
-import org.jetbrains.dokka.links.EnumEntryDRIExtra
+import org.jetbrains.dokka.links.*
 import org.jetbrains.dokka.plugability.DokkaContext
 import org.jetbrains.dokka.utilities.htmlEscape
 
@@ -54,9 +51,24 @@ public open class JavadocExternalLocationProvider(
     }
 
     protected open fun anchorPart(callable: Callable): String {
-        return callable.name +
-                "${brackets.first()}" +
-                callable.params.joinToString(separator) +
-                "${brackets.last()}"
+        return if (callable.isProperty)
+            callable.name
+        else
+            callable.name + "${brackets.first()}" +
+                    callable.params.joinToString(separator) { it.toJavadocURL() } +
+                    "${brackets.last()}"
+    }
+
+    private fun TypeReference.toJavadocURL(): String {
+        return when (this) {
+            is JavaClassReference -> name
+            is Nullable -> wrapped.toJavadocURL() // just ignore
+            is StarProjection -> "?"
+
+            is TypeConstructor -> fullyQualifiedName
+            is TypeParam -> name
+            is RecursiveType -> "^".repeat(rank + 1)
+            is Vararg -> "${elementType.toJavadocURL()}..."
+        }
     }
 }

@@ -1,12 +1,15 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 package model.annotations
 
+import org.jetbrains.dokka.Platform
 import org.jetbrains.dokka.base.testApi.testRunner.BaseAbstractTest
+import org.jetbrains.dokka.links.DRI
 import org.jetbrains.dokka.model.*
 import translators.findClasslike
+import translators.findPackage
 import kotlin.test.*
 
 class JavaAnnotationsTest : BaseAbstractTest() {
@@ -14,7 +17,9 @@ class JavaAnnotationsTest : BaseAbstractTest() {
     val configuration = dokkaConfiguration {
         sourceSets {
             sourceSet {
-                sourceRoots = listOf("src/main/java")
+                analysisPlatform = Platform.jvm.toString()
+                classpath += jvmStdlibPath!!
+                sourceRoots = listOf("src/main/java", "src/main/kotlin")
             }
         }
     }
@@ -192,4 +197,118 @@ class JavaAnnotationsTest : BaseAbstractTest() {
             }
         }
     }
+
+    @Test
+    fun `accessors of a synthetic property or java methods should have annotations`() {
+        testInline(
+            """
+            |/src/main/java/annotation/JavaParent.java
+            |package annotation;
+            |import javax.management.DescriptorKey;
+            |
+            |public class JavaParent {
+            |    private int context = 0;
+            |
+            |    public int getContext() {
+            |        return context;
+            |    }
+            |
+            |    @DescriptorKey(value = "")
+            |    public void setContext(int context) {
+            |        this.context = context;
+            |    }
+            |    @DescriptorKey(value = "")
+            |    public void foo() {
+            |    }
+            |}
+            |
+            |/src/main/kotlin/annotation/TestClass.kt
+            |package annotation
+            |class A : JavaParent()
+            """.trimIndent(),
+            configuration
+        ) {
+            documentablesTransformationStage = { module ->
+                val testClass = module.findClasslike("annotation", "A") as DClass
+                val setter = testClass.properties.find{  it.name == "context" }?.setter
+                assertNotNull(setter)
+                val annotation = setter.extra[Annotations]?.directAnnotations?.values?.single()?.single()
+                assertEquals(
+                    Annotations.Annotation(
+                        dri = DRI("javax.management", "DescriptorKey"),
+                        params = mapOf("value" to StringValue("")),
+                        mustBeDocumented = true
+                    ), annotation
+                )
+
+                val member = testClass.functions.find{  it.name == "foo" }
+                assertNotNull(member)
+                val annotation2 = member.extra[Annotations]?.directAnnotations?.values?.single()?.single()
+                assertEquals(
+                    Annotations.Annotation(
+                        dri = DRI("javax.management", "DescriptorKey"),
+                        params = mapOf("value" to StringValue("")),
+                        mustBeDocumented = true
+                    ), annotation2
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `package level annotation for java only package`() {
+        testInline(
+            """
+                /src/main/java/annotation/package-info.java
+                @Deprecated
+                package annotation;
+
+                /src/main/java/annotation/JavaClass.java
+                package annotation;
+                public class JavaClass {}
+            """.trimIndent(),
+            configuration,
+        ) {
+            documentablesTransformationStage = { module ->
+                val pkg = module.findPackage("annotation")
+                assertNotNull(pkg)
+                val pkgAnnotations = pkg.extra[Annotations]
+                assertNotNull(pkgAnnotations)
+                val sourceSetPkgAnnotations = pkgAnnotations.directAnnotations.values.single()
+                assertEquals(sourceSetPkgAnnotations.size, 1)
+                assertEquals(sourceSetPkgAnnotations.single().dri.classNames, "Deprecated")
+            }
+        }
+    }
+
+    @Test
+    fun `package level annotation for java and kotlin package`() {
+        testInline(
+            """
+                /src/main/java/annotation/package-info.java
+                @Deprecated
+                package annotation;
+
+                /src/main/java/annotation/JavaClass.java
+                package annotation;
+                public class JavaClass {}
+
+                /src/main/kotlin/annotation/KotlinClass.kt
+                package annotation
+                class KotlinClass
+            """.trimIndent(),
+            configuration,
+        ) {
+            documentablesTransformationStage = { module ->
+                val pkg = module.findPackage("annotation")
+                assertNotNull(pkg)
+                val pkgAnnotations = pkg.extra[Annotations]
+                assertNotNull(pkgAnnotations)
+                val sourceSetPkgAnnotations = pkgAnnotations.directAnnotations.values.single()
+                assertEquals(sourceSetPkgAnnotations.size, 1)
+                assertEquals(sourceSetPkgAnnotations.single().dri.classNames, "Deprecated")
+            }
+        }
+    }
+
 }

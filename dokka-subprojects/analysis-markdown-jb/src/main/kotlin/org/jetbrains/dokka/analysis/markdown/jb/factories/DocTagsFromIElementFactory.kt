@@ -1,5 +1,5 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 package org.jetbrains.dokka.analysis.markdown.jb.factories
@@ -9,7 +9,7 @@ import org.intellij.markdown.MarkdownElementTypes
 import org.intellij.markdown.MarkdownTokenTypes
 import org.intellij.markdown.flavours.gfm.GFMElementTypes
 import org.intellij.markdown.flavours.gfm.GFMTokenTypes
-import org.jetbrains.dokka.analysis.markdown.jb.MARKDOWN_ELEMENT_FILE_NAME
+import org.jetbrains.dokka.analysis.kotlin.markdown.MARKDOWN_ELEMENT_FILE_NAME
 import org.jetbrains.dokka.analysis.markdown.jb.parseHtmlEncodedWithNormalisedSpaces
 import org.jetbrains.dokka.links.DRI
 import org.jetbrains.dokka.model.doc.*
@@ -24,7 +24,7 @@ internal object DocTagsFromIElementFactory {
             MarkdownElementTypes.SHORT_REFERENCE_LINK,
             MarkdownElementTypes.FULL_REFERENCE_LINK,
             MarkdownElementTypes.INLINE_LINK            -> if(dri == null) A(children, params) else DocumentationLink(dri, children, params)
-            MarkdownElementTypes.STRONG                 -> B(children, params)
+            MarkdownElementTypes.STRONG                 -> Strong(children, params)
             MarkdownElementTypes.BLOCK_QUOTE            -> BlockQuote(children, params)
             MarkdownElementTypes.CODE_SPAN              -> CodeInline(children, params)
             MarkdownElementTypes.CODE_BLOCK,
@@ -35,7 +35,7 @@ internal object DocTagsFromIElementFactory {
             MarkdownElementTypes.ATX_4                  -> H4(children, params)
             MarkdownElementTypes.ATX_5                  -> H5(children, params)
             MarkdownElementTypes.ATX_6                  -> H6(children, params)
-            MarkdownElementTypes.EMPH                   -> I(children, params)
+            MarkdownElementTypes.EMPH                   -> Em(children, params)
             MarkdownElementTypes.IMAGE                  -> Img(children, params)
             MarkdownElementTypes.LIST_ITEM              -> Li(children, params)
             MarkdownElementTypes.ORDERED_LIST           -> Ol(children, params)

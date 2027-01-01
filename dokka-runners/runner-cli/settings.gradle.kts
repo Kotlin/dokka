@@ -1,24 +1,35 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
-
-@file:Suppress("UnstableApiUsage")
 
 rootProject.name = "runner-cli"
 
 pluginManagement {
     includeBuild("../../build-logic")
+    includeBuild("../../build-settings-logic")
 
     repositories {
-        mavenCentral()
-        gradlePluginPortal()
+        mavenCentral {
+            setUrl("https://cache-redirector.jetbrains.com/maven-central")
+            name = "MavenCentral-JBCache"
+        }
+        maven("https://cache-redirector.jetbrains.com/plugins.gradle.org/m2") {
+            name = "GradlePluginPortal-JBCache"
+        }
     }
 }
 
+plugins {
+    id("dokkasettings")
+}
+
 dependencyResolutionManagement {
+    @Suppress("UnstableApiUsage")
     repositories {
-        mavenCentral()
-        google()
+        mavenCentral {
+            setUrl("https://cache-redirector.jetbrains.com/maven-central")
+            name = "MavenCentral-JBCache"
+        }
     }
 
     versionCatalogs {

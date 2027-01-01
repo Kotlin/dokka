@@ -1,18 +1,24 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 package model
 
 import org.jetbrains.dokka.links.DRI
+import org.jetbrains.dokka.links.DRIExtraContainer
+import org.jetbrains.dokka.links.EnumEntryDRIExtra
+import org.jetbrains.dokka.links.PointingToDeclaration
+import org.jetbrains.dokka.links.TypeConstructor
 import org.jetbrains.dokka.model.*
 import utils.AbstractModelTest
 import utils.assertNotNull
 import utils.comments
-import utils.OnlyDescriptors
 import utils.name
+import utils.text
 import kotlin.test.Test
+import org.jetbrains.dokka.ExperimentalDokkaApi
 
+@OptIn(ExperimentalDokkaApi::class)
 class FunctionTest : AbstractModelTest("/src/main/kotlin/function/Test.kt", "function") {
 
     @Test
@@ -173,6 +179,22 @@ class FunctionTest : AbstractModelTest("/src/main/kotlin/function/Test.kt", "fun
     }
 
     @Test
+    fun functionWithReifiedTypeParameter() {
+        inlineModelTest(
+            """
+                |inline fun <reified T> f(): T? = null
+        """
+        ) {
+            with((this / "function" / "f").cast<DFunction>()) {
+                generics counts 1
+                with(generics.single().extra[AdditionalModifiers]!!.content.entries.single().value) {
+                    this exists ExtraModifiers.KotlinOnlyModifiers.Reified
+                }
+            }
+        }
+    }
+
+    @Test
     fun suspendFunction() {
         inlineModelTest(
             """
@@ -218,7 +240,6 @@ class FunctionTest : AbstractModelTest("/src/main/kotlin/function/Test.kt", "fun
         }
     }
 
-    @OnlyDescriptors("Bug in descriptors, DRI of entry should have [EnumEntryDRIExtra]")
     @Test
     fun functionWithAnnotatedParam() {
         inlineModelTest(
@@ -239,14 +260,26 @@ class FunctionTest : AbstractModelTest("/src/main/kotlin/function/Test.kt", "fun
                             (params["allowedTargets"].assertNotNull("allowedTargets") as ArrayValue).value equals listOf(
                                 EnumValue(
                                     "AnnotationTarget.VALUE_PARAMETER",
-                                    DRI("kotlin.annotation", "AnnotationTarget.VALUE_PARAMETER")
+                                    DRI(
+                                        "kotlin.annotation",
+                                        "AnnotationTarget.VALUE_PARAMETER",
+                                        null,
+                                        PointingToDeclaration,
+                                        DRIExtraContainer().also { it[EnumEntryDRIExtra] = EnumEntryDRIExtra }.encode()
+                                    )
                                 )
                             )
                         }
                         with(this["Retention"].assertNotNull("Retention")) {
                             (params["value"].assertNotNull("value") as EnumValue) equals EnumValue(
                                 "AnnotationRetention.SOURCE",
-                                DRI("kotlin.annotation", "AnnotationRetention.SOURCE")
+                                DRI(
+                                    "kotlin.annotation",
+                                    "AnnotationRetention.SOURCE",
+                                    null,
+                                    PointingToDeclaration,
+                                    DRIExtraContainer().also { it[EnumEntryDRIExtra] = EnumEntryDRIExtra }.encode()
+                                )
                             )
                         }
                         this["MustBeDocumented"].assertNotNull("MustBeDocumented").params.entries counts 0
@@ -280,7 +313,6 @@ class FunctionTest : AbstractModelTest("/src/main/kotlin/function/Test.kt", "fun
         }
     }
 
-    @OnlyDescriptors("Bug in descriptors, DRI of entry should have [EnumEntryDRIExtra]")
     @Test
     fun annotatedFunctionWithAnnotationParameters() {
         inlineModelTest(
@@ -310,14 +342,26 @@ class FunctionTest : AbstractModelTest("/src/main/kotlin/function/Test.kt", "fun
                             (params["allowedTargets"].assertNotNull("allowedTargets") as ArrayValue).value equals listOf(
                                 EnumValue(
                                     "AnnotationTarget.VALUE_PARAMETER",
-                                    DRI("kotlin.annotation", "AnnotationTarget.VALUE_PARAMETER")
+                                    DRI(
+                                        "kotlin.annotation",
+                                        "AnnotationTarget.VALUE_PARAMETER",
+                                        null,
+                                        PointingToDeclaration,
+                                        DRIExtraContainer().also { it[EnumEntryDRIExtra] = EnumEntryDRIExtra }.encode()
+                                    )
                                 )
                             )
                         }
                         with(this["Retention"].assertNotNull("Retention")) {
                             (params["value"].assertNotNull("value") as EnumValue) equals EnumValue(
                                 "AnnotationRetention.SOURCE",
-                                DRI("kotlin.annotation", "AnnotationRetention.SOURCE")
+                                DRI(
+                                    "kotlin.annotation",
+                                    "AnnotationRetention.SOURCE",
+                                    null,
+                                    PointingToDeclaration,
+                                    DRIExtraContainer().also { it[EnumEntryDRIExtra] = EnumEntryDRIExtra }.encode()
+                                )
                             )
                         }
                         this["MustBeDocumented"].assertNotNull("MustBeDocumented").params.entries counts 0
@@ -377,6 +421,28 @@ class FunctionTest : AbstractModelTest("/src/main/kotlin/function/Test.kt", "fun
     }
 
     @Test
+    fun `fake functions should have the parameter default value`() {
+        inlineModelTest(
+            """
+                |/src/main/kotlin/function/Test.kt
+                |package function
+                |interface A<T> {
+                |   fun f(x: String = "000"): T? = null
+                |}
+                |class B<T> : A<T>
+        """
+        ) {
+            with((this / "function" / "B" /"f").cast<DFunction>()) {
+                parameters.forEach { p ->
+                    p.name equals "x"
+                    p.type.name.assertNotNull("Parameter type: ") equals "String"
+                    p.extra[DefaultValue]?.expression?.get(sourceSets.single()) equals StringConstant("000")
+                }
+            }
+        }
+    }
+
+    @Test
     fun sinceKotlin() {
         inlineModelTest(
             """
@@ -399,5 +465,42 @@ class FunctionTest : AbstractModelTest("/src/main/kotlin/function/Test.kt", "fun
             }
         }
     }
+
+    @Test
+    fun `function with context parameters should have them, correct DRI, and documentation`() {
+            inlineModelTest(
+                """
+                |/src/sample/ParentInKotlin.kt
+                |package sample
+                |
+                |/** Some doc */
+                |context(s: String, _:Int)
+                |fun Int.f(b: Boolean):String = if(b) "Hello" else "Bye"
+                """.trimIndent()
+            ) {
+                with((this / "sample" / "f").cast<DFunction>()) {
+                    dri.callable equals org.jetbrains.dokka.links.Callable(
+                        name = "f",
+                        receiver = TypeConstructor("kotlin.Int", emptyList()),
+                        params = listOf(TypeConstructor("kotlin.Boolean", emptyList())),
+                        contextParameters = listOf(
+                            TypeConstructor("kotlin.String", emptyList()),
+                            TypeConstructor("kotlin.Int", emptyList())
+                        )
+                    )
+                    dri.toString() equals "sample//f/kotlin.String#kotlin.Int#kotlin.Int#kotlin.Boolean/PointingToDeclaration/"
+                    documentation.values.single().children.single().text() equals "Some doc\n"
+                    contextParameters counts 2
+                    contextParameters[0].name equals "s"
+                    contextParameters[1].name equals "_"
+                    with(contextParameters[0].type.assertNotNull("type")) {
+                        name equals "String"
+                    }
+                    with(contextParameters[1].type.assertNotNull("type")) {
+                        name equals "Int"
+                    }
+                }
+            }
+        }
 
 }

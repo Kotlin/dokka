@@ -1,37 +1,46 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 package org.jetbrains.dokka.analysis.kotlin.symbols.translators
 
+import org.jetbrains.dokka.analysis.kotlin.symbols.utils.getLocation
 import org.jetbrains.dokka.links.DRI
 import org.jetbrains.dokka.links.withEnumEntryExtra
 import org.jetbrains.dokka.model.*
 import org.jetbrains.dokka.model.ClassValue
-import org.jetbrains.kotlin.analysis.api.KtAnalysisSession
+import org.jetbrains.dokka.utilities.DokkaLogger
+import org.jetbrains.kotlin.analysis.api.KaSession
 import org.jetbrains.kotlin.analysis.api.annotations.*
-import org.jetbrains.kotlin.analysis.api.base.KtConstantValue
-import org.jetbrains.kotlin.analysis.api.symbols.KtPropertySymbol
-import org.jetbrains.kotlin.analysis.api.symbols.KtSymbol
-import org.jetbrains.kotlin.analysis.api.symbols.KtSymbolOrigin
+import org.jetbrains.kotlin.analysis.api.base.KaConstantValue
+import org.jetbrains.kotlin.analysis.api.symbols.KaPropertySymbol
+import org.jetbrains.kotlin.analysis.api.symbols.KaSymbol
+import org.jetbrains.kotlin.analysis.api.symbols.KaSymbolOrigin
+import org.jetbrains.kotlin.analysis.api.symbols.findClass
+import org.jetbrains.kotlin.analysis.api.symbols.symbol
+import org.jetbrains.kotlin.analysis.api.types.*
+import org.jetbrains.kotlin.builtins.StandardNames
 import org.jetbrains.kotlin.descriptors.annotations.AnnotationUseSiteTarget
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.FqName
 import org.jetbrains.kotlin.name.Name
+import org.jetbrains.kotlin.psi.KtAnnotationEntry
 import org.jetbrains.kotlin.psi.KtFile
 
 /**
- * Map [KtAnnotationApplication] to Dokka [Annotations.Annotation]
+ * Map [KaAnnotation] to Dokka [Annotations.Annotation]
  */
-internal class AnnotationTranslator {
-    private fun KtAnalysisSession.getFileLevelAnnotationsFrom(symbol: KtSymbol) =
-        if (symbol.origin != KtSymbolOrigin.SOURCE)
+internal class AnnotationTranslator(private val logger: DokkaLogger) {
+    context(_: KaSession)
+    private fun getFileLevelAnnotationsFrom(symbol: KaSymbol) =
+        if (symbol.origin != KaSymbolOrigin.SOURCE)
             null
         else
-            (symbol.psi?.containingFile as? KtFile)?.getFileSymbol()?.annotations
+            (symbol.psi?.containingFile as? KtFile)?.symbol?.annotations
                 ?.map { toDokkaAnnotation(it) }
 
-    private fun KtAnalysisSession.getDirectAnnotationsFrom(annotated: KtAnnotated) =
+    context(_: KaSession)
+    private fun getDirectAnnotationsFrom(annotated: KaAnnotated) =
         annotated.annotations.map { toDokkaAnnotation(it) }
 
     /**
@@ -39,15 +48,16 @@ internal class AnnotationTranslator {
      *
      * @return direct annotations, annotations from backing field and file-level annotations
      */
-    fun KtAnalysisSession.getAllAnnotationsFrom(annotated: KtAnnotated): List<Annotations.Annotation> {
+    context(_: KaSession)
+    fun getAllAnnotationsFrom(annotated: KaAnnotated): List<Annotations.Annotation> {
         val directAnnotations = getDirectAnnotationsFrom(annotated)
         val backingFieldAnnotations =
-            (annotated as? KtPropertySymbol)?.backingFieldSymbol?.let { getDirectAnnotationsFrom(it) }.orEmpty()
-        val fileLevelAnnotations = (annotated as? KtSymbol)?.let { getFileLevelAnnotationsFrom(it) }.orEmpty()
+            (annotated as? KaPropertySymbol)?.backingFieldSymbol?.let { getDirectAnnotationsFrom(it) }.orEmpty()
+        val fileLevelAnnotations = (annotated as? KaSymbol)?.let { getFileLevelAnnotationsFrom(it) }.orEmpty()
         return directAnnotations + backingFieldAnnotations + fileLevelAnnotations
     }
 
-    private fun KtAnnotationApplication.isNoExistedInSource() = psi == null
+    private fun KaAnnotation.isNoExistedInKotlinSource() = psi == null
     private fun AnnotationUseSiteTarget.toDokkaAnnotationScope(): Annotations.AnnotationScope = when (this) {
         AnnotationUseSiteTarget.PROPERTY_GETTER -> Annotations.AnnotationScope.DIRECT // due to compatibility with Dokka K1
         AnnotationUseSiteTarget.PROPERTY_SETTER -> Annotations.AnnotationScope.DIRECT // due to compatibility with Dokka K1
@@ -55,74 +65,112 @@ internal class AnnotationTranslator {
         else -> Annotations.AnnotationScope.DIRECT
     }
 
-    private fun KtAnalysisSession.mustBeDocumented(annotationApplication: KtAnnotationApplication): Boolean {
-        if (annotationApplication.isNoExistedInSource()) return false
-        val annotationClass = getClassOrObjectSymbolByClassId(annotationApplication.classId ?: return false)
-        return annotationClass?.hasAnnotation(mustBeDocumentedAnnotation)
-            ?: false
+    context(_: KaSession)
+    private fun mustBeDocumented(annotation: KaAnnotation): Boolean {
+        /**
+         * Do not document the synthetic [parameterNameAnnotation] annotation since Dokka K1 ignores it too.
+         * The annotation can be added by the compiler during "desugaring" functional types.
+         * e.g., `(x: Int) -> Unit` becomes `Function1<@ParameterName("x") Int, Unit>`
+         * @see ParameterName
+         * @see getPresentableName
+        */
+        if(annotation.classId == parameterNameAnnotation && annotation.isNoExistedInKotlinSource()) return false
+
+        val annotationClass = findClass(annotation.classId ?: return false)
+        return annotationClass?.let { mustBeDocumentedAnnotation in it.annotations } == true
     }
 
-    private fun KtAnalysisSession.toDokkaAnnotation(annotationApplication: KtAnnotationApplication) =
+    context(_: KaSession)
+    private fun toDokkaAnnotation(annotation: KaAnnotation) =
         Annotations.Annotation(
-            dri = annotationApplication.classId?.createDRI()
-                ?: DRI(packageName = "", classNames = ERROR_CLASS_NAME), // classId might be null on a non-existing annotation call,
-            params = if (annotationApplication is KtAnnotationApplicationWithArgumentsInfo) annotationApplication.arguments.associate {
+            dri = run {
+                val classId = annotation.classId
+                // classId might be null on a non-existing annotation call,
+                if (classId != null && classId != errorClassId) {
+                    classId.createDRI()
+                } else {
+                    val psi = annotation.psi
+                    val location = psi?.let { getLocation(it) }
+                    val text = psi?.text?.replace(whitespaceRegex, " ").orEmpty()
+                    logger.warn("Unknown annotation `$text` in $location")
+                    logger.debug(
+                        "Unknown annotation `$text` in ${location}\n" + Thread.currentThread().stackTrace.drop(1)
+                            .joinToString("\n")
+                    )
+                    DRI(packageName = "", classNames = ERROR_CLASS_NAME)
+                }
+            },
+            params = annotation.arguments.associate {
                 it.name.asString() to toDokkaAnnotationValue(
-                    it.expression
+                    it.expression,
+                    annotation
                 )
-            } else emptyMap(),
-            mustBeDocumented = mustBeDocumented(annotationApplication),
-            scope = annotationApplication.useSiteTarget?.toDokkaAnnotationScope() ?: Annotations.AnnotationScope.DIRECT
+            },
+            mustBeDocumented = mustBeDocumented(annotation),
+            scope = (annotation.psi as? KtAnnotationEntry)?.useSiteTarget?.getAnnotationUseSiteTarget()
+                ?.toDokkaAnnotationScope() ?: Annotations.AnnotationScope.DIRECT
         )
 
     @OptIn(ExperimentalUnsignedTypes::class)
-    private fun KtAnalysisSession.toDokkaAnnotationValue(annotationValue: KtAnnotationValue): AnnotationParameterValue =
+    context(_: KaSession)
+    private fun toDokkaAnnotationValue(annotationValue: KaAnnotationValue, containingAnnotation: KaAnnotation): AnnotationParameterValue =
         when (annotationValue) {
-            is KtConstantAnnotationValue -> {
-                when (val value = annotationValue.constantValue) {
-                    is KtConstantValue.KtNullConstantValue -> NullValue
-                    is KtConstantValue.KtFloatConstantValue -> FloatValue(value.value)
-                    is KtConstantValue.KtDoubleConstantValue -> DoubleValue(value.value)
-                    is KtConstantValue.KtLongConstantValue -> LongValue(value.value)
-                    is KtConstantValue.KtIntConstantValue -> IntValue(value.value)
-                    is KtConstantValue.KtBooleanConstantValue -> BooleanValue(value.value)
-                    is KtConstantValue.KtByteConstantValue -> IntValue(value.value.toInt())
-                    is KtConstantValue.KtCharConstantValue -> StringValue(value.value.toString())
-                    is KtConstantValue.KtErrorConstantValue -> StringValue(value.renderAsKotlinConstant())
-                    is KtConstantValue.KtShortConstantValue -> IntValue(value.value.toInt())
-                    is KtConstantValue.KtStringConstantValue -> StringValue(value.value)
-                    is KtConstantValue.KtUnsignedByteConstantValue -> IntValue(value.value.toInt())
-                    is KtConstantValue.KtUnsignedIntConstantValue -> IntValue(value.value.toInt())
-                    is KtConstantValue.KtUnsignedLongConstantValue -> LongValue(value.value.toLong())
-                    is KtConstantValue.KtUnsignedShortConstantValue -> IntValue(value.value.toInt())
+            is KaAnnotationValue.ConstantValue -> {
+                when (val value = annotationValue.value) {
+                    is KaConstantValue.NullValue -> NullValue
+                    is KaConstantValue.FloatValue -> FloatValue(value.value)
+                    is KaConstantValue.DoubleValue -> DoubleValue(value.value)
+                    is KaConstantValue.LongValue -> LongValue(value.value)
+                    is KaConstantValue.IntValue -> IntValue(value.value)
+                    is KaConstantValue.BooleanValue -> BooleanValue(value.value)
+                    is KaConstantValue.ByteValue -> IntValue(value.value.toInt())
+                    is KaConstantValue.CharValue -> StringValue(value.value.toString())
+                    is KaConstantValue.ErrorValue -> StringValue(value.render())
+                    is KaConstantValue.ShortValue -> IntValue(value.value.toInt())
+                    is KaConstantValue.StringValue -> StringValue(value.value)
+                    is KaConstantValue.UByteValue -> IntValue(value.value.toInt())
+                    is KaConstantValue.UIntValue -> IntValue(value.value.toInt())
+                    is KaConstantValue.ULongValue -> LongValue(value.value.toLong())
+                    is KaConstantValue.UShortValue -> IntValue(value.value.toInt())
                 }
             }
 
-            is KtEnumEntryAnnotationValue -> EnumValue(
+            is KaAnnotationValue.EnumEntryValue -> EnumValue(
                 with(annotationValue.callableId) { this?.className?.asString() + "." + this?.callableName?.asString() },
                 getDRIFrom(annotationValue)
             )
 
-            is KtArrayAnnotationValue -> ArrayValue(annotationValue.values.map { toDokkaAnnotationValue(it) })
-            is KtAnnotationApplicationValue -> AnnotationValue(toDokkaAnnotation(annotationValue.annotationValue))
-            is KtKClassAnnotationValue.KtNonLocalKClassAnnotationValue -> ClassValue(
-                annotationValue.classId.relativeClassName.asString(),
-                annotationValue.classId.createDRI()
-            )
+            is KaAnnotationValue.ArrayValue -> ArrayValue(annotationValue.values.map { toDokkaAnnotationValue(it, containingAnnotation) })
+            is KaAnnotationValue.NestedAnnotationValue -> AnnotationValue(toDokkaAnnotation(annotationValue.annotation))
+            is KaAnnotationValue.ClassLiteralValue -> when (val type: KaType = annotationValue.type) {
+                is KaClassType -> ClassValue(
+                    type.classId.relativeClassName.asString(),
+                    type.classId.createDRI()
+                )
+                else -> {
+                    val psi = annotationValue.sourcePsi ?: containingAnnotation.psi
+                    val location = psi?.let { getLocation(it) }
+                    logger.warn("Unknown annotation value `${psi?.text?.replace(whitespaceRegex, " ").orEmpty()}` in $location")
 
-            is KtKClassAnnotationValue.KtLocalKClassAnnotationValue -> throw IllegalStateException("Unexpected a local class in annotation")
-            is KtKClassAnnotationValue.KtErrorClassAnnotationValue -> ClassValue(
-                annotationValue.unresolvedQualifierName ?: "",
-                DRI(packageName = "", classNames = ERROR_CLASS_NAME)
-            )
+                    ClassValue(
+                        type.toString(),
+                        DRI(packageName = "", classNames = ERROR_CLASS_NAME)
+                    )
+                }
+            }
+            is KaAnnotationValue.UnsupportedValue -> {
+                val psi = annotationValue.sourcePsi ?: containingAnnotation.psi
+                val location = psi?.let { getLocation(it) }
+                logger.warn("Unsupported annotation value `${psi?.text?.replace(whitespaceRegex, " ").orEmpty()}` in $location")
 
-            KtUnsupportedAnnotationValue -> ClassValue(
-                "<Unsupported Annotation Value>",
-                DRI(packageName = "", classNames = ERROR_CLASS_NAME)
-            )
+                ClassValue(
+                    "<Unsupported Annotation Value>",
+                    DRI(packageName = "", classNames = ERROR_CLASS_NAME)
+                )
+            }
         }
 
-    private fun getDRIFrom(enumEntry: KtEnumEntryAnnotationValue): DRI {
+    private fun getDRIFrom(enumEntry: KaAnnotationValue.EnumEntryValue): DRI {
         val callableId =
             enumEntry.callableId ?: throw IllegalStateException("Can't get `callableId` for enum entry from annotation")
         return DRI(
@@ -132,16 +180,21 @@ internal class AnnotationTranslator {
     }
 
     companion object {
-        val mustBeDocumentedAnnotation = ClassId(FqName("kotlin.annotation"), FqName("MustBeDocumented"), false)
-        private val parameterNameAnnotation = ClassId(FqName("kotlin"), FqName("ParameterName"), false)
+        val errorClassId = ClassId.fromString("<error>") // https://youtrack.jetbrains.com/issue/KT-84186/Unresolved-annotation-ClassId-returns-error
+
+        private val whitespaceRegex = Regex("\\s+")
+
+        val mustBeDocumentedAnnotation = ClassId(StandardNames.ANNOTATION_PACKAGE_FQ_NAME, FqName("MustBeDocumented"), false)
+        val parameterNameAnnotation = StandardNames.FqNames.parameterNameClassId
 
         /**
          * Functional types can have **generated** [ParameterName] annotation
+         * e.g., `(x: Int) -> Unit` becomes `Function1<@ParameterName("x") Int, Unit>`.
          * @see ParameterName
          */
-        internal fun KtAnnotated.getPresentableName(): String? =
-            this.annotationsByClassId(parameterNameAnnotation)
-                .firstOrNull()?.arguments?.firstOrNull { it.name == Name.identifier("name") }?.expression?.let { it as? KtConstantAnnotationValue }
-                ?.let { it.constantValue.value.toString() }
+        internal fun KaAnnotated.getPresentableName(): String? =
+            this.annotations[parameterNameAnnotation]
+                .firstOrNull()?.arguments?.firstOrNull { it.name == Name.identifier("name") }?.expression?.let { it as? KaAnnotationValue.ConstantValue }
+                ?.let { it.value.value.toString() }
     }
 }

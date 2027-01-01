@@ -1,5 +1,5 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 package org.jetbrains.dokka.analysis.test.api.jvm.mixed
@@ -53,6 +53,7 @@ class MixedJvmTestSourceSetBuilder : BaseTestDokkaSourceSetBuilder() {
     override fun build(): TestDokkaSourceSet {
         return TestDokkaSourceSet(
             analysisPlatform = Platform.jvm,
+            displayName = "MixedJvmSourceSet",
             sourceSetID = DokkaSourceSetID(scopeId = "project", sourceSetName = "jvm"),
             dependentSourceSets = setOf(),
             sourceRoots = additionalSourceRoots + setOf(

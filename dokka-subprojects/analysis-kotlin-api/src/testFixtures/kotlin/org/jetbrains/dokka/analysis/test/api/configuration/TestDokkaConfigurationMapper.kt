@@ -1,5 +1,5 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 package org.jetbrains.dokka.analysis.test.api.configuration
@@ -82,12 +82,13 @@ fun TestDokkaConfiguration.toDokkaConfiguration(projectDir: File): DokkaConfigur
         override val suppressInheritedMembers: Boolean
             get() = throw NotImplementedError("Not expected to be used by analysis modules")
         override val finalizeCoroutines: Boolean
-            get() = throw NotImplementedError("Not expected to be used by analysis modules")
+            get() = false
     }
 }
 
 private fun TestDokkaSourceSet.toDokkaSourceSet(relativeToDir: File): DokkaConfiguration.DokkaSourceSet {
     val analysisPlatform = this.analysisPlatform
+    val displayName = this.displayName
     val sourceSetID = this.sourceSetID
     val dependentSourceSets = this.dependentSourceSets
     val sourceRoots = this.sourceRoots.mapToSet { it.relativeTo(relativeToDir) }
@@ -108,6 +109,9 @@ private fun TestDokkaSourceSet.toDokkaSourceSet(relativeToDir: File): DokkaConfi
 
         override val analysisPlatform: Platform
             get() = analysisPlatform
+
+        override val displayName: String
+            get() = displayName
 
         override val sourceSetID: DokkaSourceSetID
             get() = sourceSetID
@@ -133,6 +137,13 @@ private fun TestDokkaSourceSet.toDokkaSourceSet(relativeToDir: File): DokkaConfi
         override val apiVersion: String?
             get() = apiVersion
 
+        override fun equals(other: Any?): Boolean {
+            return sourceSetID == (other as? DokkaConfiguration.DokkaSourceSet)?.sourceSetID
+        }
+
+        override fun hashCode(): Int {
+            return sourceSetID.hashCode()
+        }
 
         /*
          * The properties below are not used by the analysis modules,
@@ -142,8 +153,6 @@ private fun TestDokkaSourceSet.toDokkaSourceSet(relativeToDir: File): DokkaConfi
          * analysis (i.e starts throwing an exception), a corresponding
          * test property should be added along with the mapping.
          */
-        override val displayName: String
-            get() = throw NotImplementedError("Not expected to be used by analysis modules")
         @Suppress("OVERRIDE_DEPRECATION")
         override val includeNonPublic: Boolean
             get() = throw NotImplementedError("Not expected to be used by analysis modules")
@@ -166,6 +175,8 @@ private fun TestDokkaSourceSet.toDokkaSourceSet(relativeToDir: File): DokkaConfi
         override val noJdkLink: Boolean
             get() = throw NotImplementedError("Not expected to be used by analysis modules")
         override val suppressedFiles: Set<File>
+            get() = throw NotImplementedError("Not expected to be used by analysis modules")
+        override val suppressAnnotatedWith: Set<String>
             get() = throw NotImplementedError("Not expected to be used by analysis modules")
         override val documentedVisibilities: Set<DokkaConfiguration.Visibility>
             get() = throw NotImplementedError("Not expected to be used by analysis modules")

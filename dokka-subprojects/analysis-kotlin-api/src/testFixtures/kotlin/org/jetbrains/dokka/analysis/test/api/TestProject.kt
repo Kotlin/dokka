@@ -1,5 +1,5 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 package org.jetbrains.dokka.analysis.test.api
@@ -8,10 +8,27 @@ import org.jetbrains.dokka.DokkaConfiguration
 import org.jetbrains.dokka.analysis.test.api.analysis.TestAnalysisContext
 import org.jetbrains.dokka.analysis.test.api.analysis.TestAnalysisServices
 import org.jetbrains.dokka.analysis.test.api.analysis.TestProjectAnalyzer
+import org.jetbrains.dokka.analysis.test.api.analysis.defaultAnalysisLogger
 import org.jetbrains.dokka.analysis.test.api.configuration.BaseTestDokkaConfigurationBuilder
 import org.jetbrains.dokka.analysis.test.api.configuration.TestDokkaConfiguration
+import org.jetbrains.dokka.analysis.test.api.util.CollectingDokkaConsoleLogger
 import org.jetbrains.dokka.analysis.test.api.util.withTempDirectory
 import org.jetbrains.dokka.model.DModule
+import org.jetbrains.dokka.plugability.DokkaContext
+import org.jetbrains.dokka.plugability.DokkaPlugin
+import org.jetbrains.dokka.utilities.DokkaLogger
+
+/**
+ * Declares a capability that a project can have plugins
+ */
+interface Pluggable {
+    /**
+     * Add a plugin instance to a project
+     */
+    fun plugin(
+        instance: DokkaPlugin
+    )
+}
 
 /**
  * Represents a virtual test project (as if it's user-defined) that will be used to run Dokka.
@@ -46,6 +63,13 @@ interface TestProject {
     fun getConfiguration(): TestDokkaConfiguration
 
     /**
+     * Returns the list of plugins, which will then be directly passed to [DokkaContext].
+     *
+     * Unlike [DokkaConfiguration.pluginsClasspath], it does not require a JAR file with a configuration of [java.util.ServiceLoader]
+     */
+    fun getPluginList(): List<DokkaPlugin>
+
+    /**
      * Returns this project's test data - a collection of source code files, markdown files
      * and whatever else that can be usually found in a user-defined project.
      */
@@ -66,8 +90,11 @@ interface TestProject {
  *
  * val module: DModule = testProject.parse()
  * ```
+ *
+ * @param logger logger to be used for running Dokka and tests. Custom loggers like [CollectingDokkaConsoleLogger]
+ *               can be useful in verifying the behavior.
  */
-fun TestProject.parse(): DModule = TestProjectAnalyzer.parse(this)
+fun TestProject.parse(logger: DokkaLogger = defaultAnalysisLogger): DModule = TestProjectAnalyzer.parse(this, logger)
 
 /**
  * Runs Dokka on the given [TestProject] and provides not only the resulting documentable model,
@@ -88,10 +115,11 @@ fun TestProject.parse(): DModule = TestProjectAnalyzer.parse(this)
  *     val allPackageDocs: SourceSetDependent<DocumentationNode> = moduleAndPackageDocumentationReader.read(pckg)
  * }
  * ```
+ *
+ * @param logger logger to be used for running Dokka and tests. Custom loggers like [CollectingDokkaConsoleLogger]
+ *               can be useful in verifying the behavior.
  */
-fun TestProject.useServices(block: TestAnalysisServices.(context: TestAnalysisContext) -> Unit) {
-    withTempDirectory { tempDirectory ->
-        val (services, context) = TestProjectAnalyzer.analyze(this, tempDirectory)
-        services.block(context)
-    }
-}
+fun TestProject.useServices(
+    logger: DokkaLogger = defaultAnalysisLogger,
+    block: TestAnalysisServices.(context: TestAnalysisContext) -> Unit
+): Unit = TestProjectAnalyzer.useServices(this, logger, block)

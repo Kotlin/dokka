@@ -1,5 +1,5 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 import org.jetbrains.dokka.gradle.DokkaTask
@@ -12,13 +12,11 @@ plugins {
 
 buildscript {
     dependencies {
-        classpath("org.jetbrains.dokka:dokka-base:${System.getenv("DOKKA_VERSION")}")
+        classpath("org.jetbrains.dokka:dokka-base:${providers.gradleProperty("dokka_it_dokka_version").get()}")
     }
 }
 
-version = "1.9.20-SNAPSHOT"
-
-apply(from = "../template.root.gradle.kts")
+version = "2.3.0-SNAPSHOT"
 
 tasks.withType<DokkaTask> {
     moduleName.set("Configuration Test Project")

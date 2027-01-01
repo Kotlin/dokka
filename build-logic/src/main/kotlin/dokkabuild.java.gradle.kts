@@ -1,5 +1,5 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 /**
@@ -13,22 +13,19 @@ plugins {
 
 java {
     toolchain {
-        languageVersion.set(dokkaBuild.mainJavaVersion)
+        languageVersion = dokkaBuild.mainJavaVersion
     }
 }
 
 tasks.withType<Test>().configureEach {
     useJUnitPlatform()
 
-    maxParallelForks = if (System.getenv("GITHUB_ACTIONS") != null) {
-        Runtime.getRuntime().availableProcessors()
-    } else {
-        (Runtime.getRuntime().availableProcessors() / 2).takeIf { it > 0 } ?: 1
-    }
+    maxHeapSize = "1G"
+    maxParallelForks = (Runtime.getRuntime().availableProcessors() / 2).coerceAtLeast(1)
 
-    javaLauncher.set(javaToolchains.launcherFor {
-        languageVersion.set(dokkaBuild.testJavaLauncherVersion)
-    })
+    javaLauncher = javaToolchains.launcherFor {
+        languageVersion = dokkaBuild.testJavaLauncherVersion
+    }
 }
 
 dependencies {

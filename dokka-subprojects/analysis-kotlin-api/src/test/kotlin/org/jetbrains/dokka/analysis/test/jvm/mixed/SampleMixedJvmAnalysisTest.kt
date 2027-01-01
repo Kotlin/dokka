@@ -1,5 +1,5 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 package org.jetbrains.dokka.analysis.test.jvm.mixed
@@ -8,6 +8,7 @@ import org.jetbrains.dokka.analysis.test.api.mixedJvmTestProject
 import org.jetbrains.dokka.analysis.test.api.parse
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class SampleMixedJvmAnalysisTest {
 
@@ -66,16 +67,19 @@ class SampleMixedJvmAnalysisTest {
         assertEquals(2, pckg.classlikes.size)
         assertEquals(2, pckg.functions.size)
 
-        val firstClasslike = pckg.classlikes[0]
-        assertEquals("MyJavaFileInKotlin", firstClasslike.name)
+        assertTrue {
+            "MyJavaFileInKotlin" in pckg.classlikes.map { it.name }
+        }
 
-        val secondClasslike = pckg.classlikes[1]
-        assertEquals("MyJavaFileInJava", secondClasslike.name)
+        assertTrue {
+            "MyJavaFileInJava" in pckg.classlikes.map { it.name }
+        }
 
-        val firstFunction = pckg.functions[0]
+        val functions = pckg.functions
+        val firstFunction = functions[0]
         assertEquals("bar", firstFunction.name)
 
-        val secondFunction = pckg.functions[1]
+        val secondFunction = functions[1]
         assertEquals("foo", secondFunction.name)
     }
 }

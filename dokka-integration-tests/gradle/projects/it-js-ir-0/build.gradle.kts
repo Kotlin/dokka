@@ -1,25 +1,26 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 plugins {
     id("org.jetbrains.dokka")
-    kotlin("js")
+    kotlin("multiplatform")
 }
 
-apply(from = "../template.root.gradle.kts")
-
 kotlin {
-    js(IR) {
+    js {
         browser()
         nodejs()
     }
-}
+    sourceSets {
+        val jsMain by getting {
+            dependencies {
+                implementation(npm("is-sorted", "1.0.5"))
 
-dependencies {
-    implementation(npm("is-sorted", "1.0.5"))
-
-    val reactVersion = properties["react_version"]
-    implementation("org.jetbrains.kotlin-wrappers:kotlin-react:$reactVersion")
-    implementation("org.jetbrains.kotlin-wrappers:kotlin-react-dom:$reactVersion")
+                val reactVersion = properties["react_version"]
+                implementation("org.jetbrains.kotlin-wrappers:kotlin-react:$reactVersion")
+                implementation("org.jetbrains.kotlin-wrappers:kotlin-react-dom:$reactVersion")
+            }
+        }
+    }
 }

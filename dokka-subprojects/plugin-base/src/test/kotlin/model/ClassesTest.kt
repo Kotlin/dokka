@@ -1,10 +1,14 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 package model
 
+import org.jetbrains.dokka.links.Callable
 import org.jetbrains.dokka.links.DRI
+import org.jetbrains.dokka.links.DRIExtraContainer
+import org.jetbrains.dokka.links.EnumEntryDRIExtra
+import org.jetbrains.dokka.links.PointingToDeclaration
 import org.jetbrains.dokka.links.TypeConstructor
 import org.jetbrains.dokka.links.sureClassNames
 import org.jetbrains.dokka.model.*
@@ -427,7 +431,6 @@ class ClassesTest : AbstractModelTest("/src/main/kotlin/classes/Test.kt", "class
         }
     }
 
-    @OnlyDescriptors("Bug in descriptors, DRI of entry should have [EnumEntryDRIExtra]")
     @Test
     fun javaAnnotationClass() {
         inlineModelTest(
@@ -446,8 +449,33 @@ class ClassesTest : AbstractModelTest("/src/main/kotlin/classes/Test.kt", "class
                         dri.classNames equals "Retention"
                         params["value"].assertNotNull("value") equals EnumValue(
                             "RetentionPolicy.SOURCE",
-                            DRI("java.lang.annotation", "RetentionPolicy.SOURCE")
+                            DRI(
+                                "java.lang.annotation",
+                                "RetentionPolicy.SOURCE",
+                                null,
+                                PointingToDeclaration,
+                                DRIExtraContainer().also { it[EnumEntryDRIExtra] = EnumEntryDRIExtra }.encode()
+                            )
                         )
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun annotationClassWithVarargParameter() {
+        inlineModelTest(
+            """annotation class Throws(vararg val exceptionClasses: kotlin.reflect.KClass<out Throwable>)"""
+        ) {
+            with((this / "classes" / "Throws").cast<DAnnotation>()) {
+                with(constructors.single()) {
+                    with(parameters.single()) {
+                        name equals "exceptionClasses"
+                        with(extra[AdditionalModifiers]!!.content.entries.single().value.assertNotNull("AdditionalModifiers")) {
+                            this counts 1
+                            first() equals ExtraModifiers.KotlinOnlyModifiers.VarArg
+                        }
                     }
                 }
             }
@@ -589,6 +617,116 @@ class ClassesTest : AbstractModelTest("/src/main/kotlin/classes/Test.kt", "class
             classlike.properties.first().name equals "example"
             classlike.extra[AdditionalModifiers]?.content?.values?.firstOrNull()
                 ?.firstOrNull() equals ExtraModifiers.KotlinOnlyModifiers.Value
+        }
+    }
+
+    @Test
+    fun `members implemented by delegation should have the override keyword`() {
+        inlineModelTest(
+            """
+               |interface CookieJar {
+               |    /**
+               |    * Saves cookies
+               |     */
+               |    fun saveFromResponse(url: String)
+               |    val prop: String 
+               |}
+               |
+               |class CookieJarImpl() : CookieJar {
+               |    override fun saveFromResponse(url: String) {}
+               |    override val prop: String = ""
+               |}
+               |
+               |class JavaNetCookieJar private constructor(
+               |    delegate: CookieJarImpl,
+               |) : CookieJar by delegate
+            """.trimMargin()
+        ) {
+            with((this / "classes" / "CookieJarImpl"/ "saveFromResponse").cast<DFunction>()) {
+                name equals "saveFromResponse"
+                extra[AdditionalModifiers]?.content?.values?.firstOrNull()
+                    ?.firstOrNull() equals ExtraModifiers.KotlinOnlyModifiers.Override
+            }
+            with((this / "classes" / "JavaNetCookieJar"/ "saveFromResponse").cast<DFunction>()) {
+                name equals "saveFromResponse"
+                extra[AdditionalModifiers]?.content?.values?.firstOrNull()
+                    ?.firstOrNull() equals ExtraModifiers.KotlinOnlyModifiers.Override
+            }
+            with((this / "classes" / "CookieJarImpl"/ "prop").cast<DProperty>()) {
+                name equals "prop"
+                extra[AdditionalModifiers]?.content?.values?.firstOrNull()
+                    ?.firstOrNull() equals ExtraModifiers.KotlinOnlyModifiers.Override
+            }
+            with((this / "classes" / "JavaNetCookieJar"/ "prop").cast<DProperty>()) {
+                name equals "prop"
+                extra[AdditionalModifiers]?.content?.values?.firstOrNull()
+                    ?.firstOrNull() equals ExtraModifiers.KotlinOnlyModifiers.Override
+            }
+        }
+    }
+
+    @Test
+    fun `members implemented by delegation should have the correct DRI`() {
+        inlineModelTest(
+            """
+               |interface CookieJar {
+               |    /**
+               |    * Saves cookies
+               |     */
+               |    fun saveFromResponse(url: String)
+               |    val prop: String 
+               |}
+               |
+               |class CookieJarImpl() : CookieJar {
+               |    override fun saveFromResponse(url: String) {}
+               |    override val prop: String = ""
+               |}
+               |
+               |class JavaNetCookieJar private constructor(
+               |    delegate: CookieJarImpl,
+               |) : CookieJar by delegate
+            """.trimMargin()
+        ) {
+            with((this / "classes" / "CookieJar"/ "saveFromResponse").cast<DFunction>()) {
+                name equals "saveFromResponse"
+                dri equals DRI(
+                    "classes",
+                    "CookieJar",
+                    Callable("saveFromResponse", params = listOf(TypeConstructor("kotlin.String", emptyList())))
+                )
+            }
+            with((this / "classes" / "CookieJarImpl"/ "saveFromResponse").cast<DFunction>()) {
+                name equals "saveFromResponse"
+                dri equals DRI(
+                    "classes",
+                    "CookieJarImpl",
+                    Callable("saveFromResponse", params = listOf(TypeConstructor("kotlin.String", emptyList())))
+                )
+            }
+            with((this / "classes" / "JavaNetCookieJar"/ "saveFromResponse").cast<DFunction>()) {
+                name equals "saveFromResponse"
+                dri equals DRI(
+                    "classes",
+                    "CookieJar",
+                    Callable("saveFromResponse", params = listOf(TypeConstructor("kotlin.String", emptyList())))
+                )
+            }
+            with((this / "classes" / "CookieJarImpl"/ "prop").cast<DProperty>()) {
+                name equals "prop"
+                dri equals DRI(
+                    "classes",
+                    "CookieJarImpl",
+                    Callable("prop", params =  emptyList(), isProperty = true)
+                )
+            }
+            with((this / "classes" / "JavaNetCookieJar"/ "prop").cast<DProperty>()) {
+                name equals "prop"
+                dri equals DRI(
+                    "classes",
+                    "CookieJar",
+                    Callable("prop", params =  emptyList(), isProperty = true)
+                )
+            }
         }
     }
 }

@@ -1,5 +1,5 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 import dokkabuild.overridePublicationArtifactId
@@ -21,9 +21,9 @@ dependencies {
     implementation(projects.dokkaSubprojects.pluginGfm)
     implementation(projects.dokkaSubprojects.pluginGfmTemplateProcessing)
 
-    implementation(kotlin("reflect"))
+    implementation(libs.kotlin.reflect)
     implementation(libs.kotlinx.coroutines.core)
 
-    testImplementation(kotlin("test"))
-    testImplementation(projects.dokkaSubprojects.coreTestApi)
+    testImplementation(libs.kotlin.test)
+    testImplementation(projects.dokkaSubprojects.dokkaTestApi)
 }

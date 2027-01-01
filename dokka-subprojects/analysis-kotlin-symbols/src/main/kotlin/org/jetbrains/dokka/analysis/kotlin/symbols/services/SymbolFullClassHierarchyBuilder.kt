@@ -1,5 +1,5 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 package org.jetbrains.dokka.analysis.kotlin.symbols.services
@@ -11,24 +11,31 @@ import org.jetbrains.dokka.analysis.java.util.from
 import org.jetbrains.dokka.analysis.kotlin.symbols.translators.getDRIFromClassLike
 import org.jetbrains.dokka.links.DRI
 import org.jetbrains.dokka.model.*
-import org.jetbrains.kotlin.analysis.api.KtAnalysisSession
-import org.jetbrains.kotlin.analysis.api.analyze
-import org.jetbrains.kotlin.analysis.api.types.KtType
+import org.jetbrains.kotlin.analysis.api.KaSession
+import org.jetbrains.kotlin.analysis.api.session.analyze
 import org.jetbrains.dokka.analysis.kotlin.internal.ClassHierarchy
 import org.jetbrains.dokka.analysis.kotlin.internal.FullClassHierarchyBuilder
 import org.jetbrains.dokka.analysis.kotlin.internal.Supertypes
 import org.jetbrains.dokka.analysis.kotlin.symbols.plugin.SymbolsAnalysisPlugin
 import org.jetbrains.dokka.analysis.kotlin.symbols.translators.AnnotationTranslator
+import org.jetbrains.dokka.analysis.kotlin.symbols.translators.Location
 import org.jetbrains.dokka.analysis.kotlin.symbols.translators.TypeTranslator
+import org.jetbrains.dokka.analysis.kotlin.symbols.utils.filterOutAny
 import org.jetbrains.dokka.plugability.DokkaContext
 import org.jetbrains.dokka.plugability.plugin
 import org.jetbrains.dokka.plugability.querySingle
+import org.jetbrains.kotlin.analysis.api.symbols.namedClassSymbol
+import org.jetbrains.kotlin.analysis.api.types.KaType
+import org.jetbrains.kotlin.analysis.api.types.defaultType
+import org.jetbrains.kotlin.analysis.api.types.directSupertypes
+import org.jetbrains.kotlin.analysis.api.types.expandedSymbol
 import org.jetbrains.kotlin.psi.KtClassOrObject
 import java.util.concurrent.ConcurrentHashMap
 
 
 internal class SymbolFullClassHierarchyBuilder(context: DokkaContext) : FullClassHierarchyBuilder {
     private val kotlinAnalysis = context.plugin<SymbolsAnalysisPlugin>().querySingle { kotlinAnalysis }
+    private val logger = context.logger
 
     override suspend fun build(module: DModule): ClassHierarchy {
         val map = module.sourceSets.associateWith { ConcurrentHashMap<DRI, List<DRI>>() }
@@ -36,20 +43,21 @@ internal class SymbolFullClassHierarchyBuilder(context: DokkaContext) : FullClas
         return map
     }
 
-    private fun KtAnalysisSession.collectSupertypesFromKtType(
-        driWithKType: Pair<DRI, KtType>,
+    context(_: KaSession)
+    private fun collectSupertypesFromKotlinType(
+        driWithKType: Pair<DRI, KaType>,
         supersMap: MutableMap<DRI, Supertypes>
     ) {
         val (dri, kotlinType) = driWithKType
         if (supersMap[dri] == null) {
-            val supertypes = kotlinType.getDirectSuperTypes(shouldApproximate = true).filterNot { it.isAny }
+            val supertypes = kotlinType.directSupertypes(shouldApproximate = true).filterOutAny().toList()
             val supertypesDriWithKType = supertypes.mapNotNull { supertype ->
-                supertype.expandedClassSymbol?.let {
+                supertype.expandedSymbol?.let {
                     getDRIFromClassLike(it) to supertype
                 }
             }
             supersMap[dri] = supertypesDriWithKType.map { it.first }
-            supertypesDriWithKType.forEach { collectSupertypesFromKtType(it, supersMap) }
+            supertypesDriWithKType.forEach { collectSupertypesFromKotlinType(it, supersMap) }
         }
     }
 
@@ -82,8 +90,8 @@ internal class SymbolFullClassHierarchyBuilder(context: DokkaContext) : FullClas
                 if (source is KtPsiDocumentableSource) {
                     (source.psi as? KtClassOrObject)?.let { psi ->
                         analyze(kotlinAnalysis.getModule(sourceSet)) {
-                            val type = psi.getNamedClassOrObjectSymbol()?.buildSelfClassType() ?: return@analyze
-                            hierarchy[sourceSet]?.let { collectSupertypesFromKtType(documentable.dri to type, it) }
+                            val type = psi.namedClassSymbol?.defaultType ?: return@analyze
+                            hierarchy[sourceSet]?.let { collectSupertypesFromKotlinType(documentable.dri to type, it) }
                         }
                     }
                 } else if (source is PsiDocumentableSource) {
@@ -106,7 +114,7 @@ internal class SymbolFullClassHierarchyBuilder(context: DokkaContext) : FullClas
         documentable: Iterable<Documentable>,
         sourceSet: DokkaConfiguration.DokkaSourceSet
     ): Map<DRI, SuperclassesWithKind> {
-        val typeTranslator = TypeTranslator(sourceSet, AnnotationTranslator())
+        val typeTranslator = TypeTranslator(sourceSet, AnnotationTranslator(logger))
         val hierarchy = mutableMapOf<DRI, SuperclassesWithKind>()
 
         analyze(kotlinAnalysis.getModule(sourceSet)) {
@@ -114,10 +122,12 @@ internal class SymbolFullClassHierarchyBuilder(context: DokkaContext) : FullClas
                 val source = it.sources[sourceSet]
                 if (source is KtPsiDocumentableSource) {
                     (source.psi as? KtClassOrObject)?.let { psi ->
-                        val type = psi.getNamedClassOrObjectSymbol()?.buildSelfClassType() ?: return@analyze
-                        collectSupertypesWithKindFromKtType(typeTranslator, with(typeTranslator) {
-                            toTypeConstructorWithKindFrom(type)
-                        } to type, hierarchy)
+                        val namedClassSymbol = psi.namedClassSymbol?: return@analyze
+                        val location = Location(namedClassSymbol)
+                        val type = namedClassSymbol.defaultType
+                        collectSupertypesWithKindFromKotlinType(typeTranslator, with(typeTranslator) {
+                            toTypeConstructorWithKindFrom(type, location)
+                        } to type, hierarchy, location)
                     }
                 }  // else if (source is PsiDocumentableSource)  TODO val psi = source.psi as? PsiClass
             }
@@ -125,24 +135,31 @@ internal class SymbolFullClassHierarchyBuilder(context: DokkaContext) : FullClas
         return hierarchy
     }
 
-    private fun KtAnalysisSession.collectSupertypesWithKindFromKtType(
+    context(_: KaSession)
+    private fun collectSupertypesWithKindFromKotlinType(
         typeTranslator: TypeTranslator,
-        typeConstructorWithKindWithKType: Pair<TypeConstructorWithKind, KtType>,
-        supersMap: MutableMap<DRI, SuperclassesWithKind>
+        typeConstructorWithKindWithKType: Pair<TypeConstructorWithKind, KaType>,
+        supersMap: MutableMap<DRI, SuperclassesWithKind>,
+        location: Location
     ) {
         val (typeConstructorWithKind, kotlinType) = typeConstructorWithKindWithKType
 
         if (supersMap[typeConstructorWithKind.typeConstructor.dri] == null) {
-            val supertypes = kotlinType.getDirectSuperTypes(shouldApproximate = true).filterNot { it.isAny }
+            val supertypes = kotlinType.directSupertypes(shouldApproximate = true).filterOutAny().toList()
 
             val supertypesDriWithKType = supertypes.map { supertype ->
                 with(typeTranslator) {
-                    toTypeConstructorWithKindFrom(supertype)
+                    toTypeConstructorWithKindFrom(supertype, location)
                 } to supertype
             }
             supersMap[typeConstructorWithKind.typeConstructor.dri] =
                 SuperclassesWithKind(typeConstructorWithKind, supertypesDriWithKType.map { it.first })
-            supertypesDriWithKType.forEach { collectSupertypesWithKindFromKtType(typeTranslator, it, supersMap) }
+            supertypesDriWithKType.forEach { collectSupertypesWithKindFromKotlinType(
+                typeTranslator,
+                it,
+                supersMap,
+                location
+            ) }
         }
     }
 }

@@ -1,5 +1,5 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 package org.jetbrains.dokka.base.templating
@@ -23,9 +23,7 @@ private val objectMapper = run {
         addSerializer(FileSerializer)
     }
     jacksonObjectMapper()
-        .apply {
-            typeFactory = PluginTypeFactory()
-        }
+        .setTypeFactory(TypeFactory.defaultInstance().withClassLoader(DokkaBase::class.java.classLoader))
         .registerModule(module)
         .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false)
 }
@@ -53,10 +51,4 @@ private object FileSerializer : StdScalarSerializer<File>(File::class.java) {
     override fun serialize(value: File, g: JsonGenerator, provider: SerializerProvider) {
         g.writeString(value.path)
     }
-}
-
-@Suppress("DEPRECATION") // for TypeFactory constructor, no way to use non-deprecated one, it's essentially identical
-private class PluginTypeFactory: TypeFactory(null) {
-    override fun findClass(className: String): Class<out Any>? =
-        Class.forName(className, true, DokkaBase::class.java.classLoader) ?: super.findClass(className)
 }

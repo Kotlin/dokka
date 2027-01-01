@@ -1,5 +1,5 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 package renderers.html
@@ -57,7 +57,7 @@ class SourceSetFilterTest : BaseAbstractTest() {
 
                 val testClassRow = packagePage
                     .select("div[data-togglable=TYPE]")
-                    .select("div[class=table-row]")
+                    .select("div[class~=table-row]")
                     .single()
 
                 assertEquals("Dokka Module/common,Dokka Module/jvm", testClassRow.attr("data-filterable-current"))

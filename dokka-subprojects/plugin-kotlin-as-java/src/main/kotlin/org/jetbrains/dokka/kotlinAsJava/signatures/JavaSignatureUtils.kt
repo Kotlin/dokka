@@ -1,5 +1,5 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 package org.jetbrains.dokka.kotlinAsJava.signatures
@@ -40,5 +40,7 @@ public object JavaSignatureUtils : JvmSignatureUtils {
             it.key to it.value.filterIsInstance<ExtraModifiers.JavaOnlyModifiers>().toSet()
         } ?: emptyMap()
     }
+
+    override fun Annotations.Annotation.isIgnored(): Boolean = this in ignoredAnnotations
 
 }

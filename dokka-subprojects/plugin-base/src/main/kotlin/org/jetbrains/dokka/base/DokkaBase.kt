@@ -1,11 +1,12 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 package org.jetbrains.dokka.base
 
 import org.jetbrains.dokka.CoreExtensions
 import org.jetbrains.dokka.base.generation.SingleModuleGeneration
+import org.jetbrains.dokka.base.generation.SourceSetIdUniquenessChecker
 import org.jetbrains.dokka.base.renderers.*
 import org.jetbrains.dokka.base.renderers.html.*
 import org.jetbrains.dokka.base.renderers.html.command.consumers.PathToRootConsumer
@@ -78,8 +79,20 @@ public class DokkaBase : DokkaPlugin() {
         preMergeDocumentableTransformer providing ::SuppressedByConfigurationDocumentableFilterTransformer
     }
 
+    public val suppressedByAnnotationsFilter: Extension<PreMergeDocumentableTransformer, *, *> by extending {
+        preMergeDocumentableTransformer providing ::SuppressedByAnnotationsDocumentableFilterTransformer order {
+            after(suppressedDocumentableFilter)
+        }
+    }
+
     public val suppressedBySuppressTagDocumentableFilter: Extension<PreMergeDocumentableTransformer, *, *> by extending {
         preMergeDocumentableTransformer providing ::SuppressTagDocumentableFilter
+    }
+
+    public val jvmMappedMethodsFilter: Extension<PreMergeDocumentableTransformer, *, *> by extending {
+        preMergeDocumentableTransformer providing ::JvmMappedMethodsDocumentableFilterTransformer order {
+            before(kotlinArrayDocumentableReplacer)
+        }
     }
 
     public val documentableVisibilityFilter: Extension<PreMergeDocumentableTransformer, *, *> by extending {
@@ -103,6 +116,26 @@ public class DokkaBase : DokkaPlugin() {
             after(
                 deprecatedDocumentableFilter,
                 suppressedDocumentableFilter,
+                suppressedByAnnotationsFilter,
+                documentableVisibilityFilter,
+                suppressedBySuppressTagDocumentableFilter,
+                obviousFunctionsVisbilityFilter,
+                inheritedEntriesVisbilityFilter,
+                unresolvedTypesReporter,
+            )
+        }
+    }
+
+    /**
+     * Reports unresolved types after the documentation filters, so declarations
+     * that are not documented (e.g. private ones) do not produce warnings
+     */
+    public val unresolvedTypesReporter: Extension<PreMergeDocumentableTransformer, *, *> by extending {
+        preMergeDocumentableTransformer providing ::ReportUnresolvedTypesTransformer order {
+            after(
+                deprecatedDocumentableFilter,
+                suppressedDocumentableFilter,
+                suppressedByAnnotationsFilter,
                 documentableVisibilityFilter,
                 suppressedBySuppressTagDocumentableFilter,
                 obviousFunctionsVisbilityFilter,
@@ -118,7 +151,9 @@ public class DokkaBase : DokkaPlugin() {
     }
 
     public val modulesAndPackagesDocumentation: Extension<PreMergeDocumentableTransformer, *, *> by extending {
-        preMergeDocumentableTransformer providing ::ModuleAndPackageDocumentationTransformer
+        preMergeDocumentableTransformer providing ::ModuleAndPackageDocumentationTransformer order {
+            after(emptyModulesFilter)
+        }
     }
 
     public val actualTypealiasAdder: Extension<DocumentableTransformer, *, *> by extending {
@@ -131,7 +166,7 @@ public class DokkaBase : DokkaPlugin() {
 
     public val sinceKotlinTransformer: Extension<DocumentableTransformer, *, *> by extending {
         CoreExtensions.documentableTransformer providing ::SinceKotlinTransformer applyIf {
-            SinceKotlinTransformer.shouldDisplaySinceKotlin()
+            DokkaBaseInternalConfiguration.sinceKotlinRenderingEnabled
         } order {
             before(extensionsExtractor)
         }
@@ -159,7 +194,7 @@ public class DokkaBase : DokkaPlugin() {
 
     public val sinceKotlinTagContentProvider: Extension<CustomTagContentProvider, *, *> by extending {
         customTagContentProvider with SinceKotlinTagContentProvider applyIf {
-            SinceKotlinTransformer.shouldDisplaySinceKotlin()
+            DokkaBaseInternalConfiguration.sinceKotlinRenderingEnabled
         }
     }
 
@@ -262,44 +297,9 @@ public class DokkaBase : DokkaPlugin() {
         htmlPreprocessors providing ::SearchbarDataInstaller order { after(sourceLinksTransformer) }
     }
 
-    //<editor-fold desc="Deprecated API left for compatibility">
-    @Suppress("DEPRECATION_ERROR")
-    @Deprecated(message = org.jetbrains.dokka.base.deprecated.ANALYSIS_API_DEPRECATION_MESSAGE, level = DeprecationLevel.ERROR)
-    public val kotlinAnalysis: ExtensionPoint<org.jetbrains.dokka.analysis.KotlinAnalysis> by extensionPoint()
-
-    @Suppress("DEPRECATION_ERROR")
-    @Deprecated(message = org.jetbrains.dokka.base.deprecated.ANALYSIS_API_DEPRECATION_MESSAGE, level = DeprecationLevel.ERROR)
-    public val externalDocumentablesProvider: ExtensionPoint<org.jetbrains.dokka.base.translators.descriptors.ExternalDocumentablesProvider> by extensionPoint()
-
-    @Suppress("DEPRECATION_ERROR")
-    @Deprecated(message = org.jetbrains.dokka.base.deprecated.ANALYSIS_API_DEPRECATION_MESSAGE, level = DeprecationLevel.ERROR)
-    public val externalClasslikesTranslator: ExtensionPoint<org.jetbrains.dokka.base.translators.descriptors.ExternalClasslikesTranslator> by extensionPoint()
-
-    @Suppress("DeprecatedCallableAddReplaceWith")
-    @Deprecated(message = org.jetbrains.dokka.base.deprecated.ANALYSIS_API_DEPRECATION_MESSAGE, level = DeprecationLevel.ERROR)
-    public val descriptorToDocumentableTranslator: org.jetbrains.dokka.plugability.Extension<org.jetbrains.dokka.transformers.sources.SourceToDocumentableTranslator, *, *>
-        get() = throw org.jetbrains.dokka.base.deprecated.AnalysisApiDeprecatedError()
-
-    @Suppress("DeprecatedCallableAddReplaceWith")
-    @Deprecated(message = org.jetbrains.dokka.base.deprecated.ANALYSIS_API_DEPRECATION_MESSAGE, level = DeprecationLevel.ERROR)
-    public val psiToDocumentableTranslator: org.jetbrains.dokka.plugability.Extension<org.jetbrains.dokka.transformers.sources.SourceToDocumentableTranslator, *, *>
-        get() = throw org.jetbrains.dokka.base.deprecated.AnalysisApiDeprecatedError()
-
-    @Suppress("DEPRECATION_ERROR", "DeprecatedCallableAddReplaceWith")
-    @Deprecated(message = org.jetbrains.dokka.base.deprecated.ANALYSIS_API_DEPRECATION_MESSAGE, level = DeprecationLevel.ERROR)
-    public val defaultKotlinAnalysis: org.jetbrains.dokka.plugability.Extension<org.jetbrains.dokka.analysis.KotlinAnalysis, *, *>
-        get() = throw org.jetbrains.dokka.base.deprecated.AnalysisApiDeprecatedError()
-
-    @Suppress("DEPRECATION_ERROR", "DeprecatedCallableAddReplaceWith")
-    @Deprecated(message = org.jetbrains.dokka.base.deprecated.ANALYSIS_API_DEPRECATION_MESSAGE, level = DeprecationLevel.ERROR)
-    public val defaultExternalDocumentablesProvider: org.jetbrains.dokka.plugability.Extension<org.jetbrains.dokka.base.translators.descriptors.ExternalDocumentablesProvider, *, *>
-        get() = throw org.jetbrains.dokka.base.deprecated.AnalysisApiDeprecatedError()
-
-    @Suppress("DEPRECATION_ERROR", "DeprecatedCallableAddReplaceWith")
-    @Deprecated(message = org.jetbrains.dokka.base.deprecated.ANALYSIS_API_DEPRECATION_MESSAGE, level = DeprecationLevel.ERROR)
-    public val defaultExternalClasslikesTranslator: org.jetbrains.dokka.plugability.Extension<org.jetbrains.dokka.base.translators.descriptors.ExternalClasslikesTranslator, *, *>
-        get() = throw org.jetbrains.dokka.base.deprecated.AnalysisApiDeprecatedError()
-    //</editor-fold>
+    internal val sourceSetIdUniquenessChecker by extending {
+        CoreExtensions.preGenerationCheck providing ::SourceSetIdUniquenessChecker
+    }
 
     @OptIn(DokkaPluginApiPreview::class)
     override fun pluginApiPreviewAcknowledgement(): PluginApiPreviewAcknowledgement =

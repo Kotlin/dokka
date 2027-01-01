@@ -1,5 +1,5 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 package enums
@@ -230,7 +230,7 @@ class KotlinEnumsTest : BaseAbstractTest() {
             pluginOverrides = listOf(writerPlugin)
         ) {
             renderingStage = { _, _ ->
-                val sideMenu = writerPlugin.writer.navigationHtml().select("div.sideMenuPart")
+                val sideMenu = writerPlugin.writer.navigationHtml().select(".toc--part")
 
                 assertEquals("ZERO", sideMenu.select("#root-nav-submenu-0-0-0").text())
                 assertEquals("ONE", sideMenu.select("#root-nav-submenu-0-0-1").text())
@@ -328,8 +328,7 @@ class KotlinEnumsTest : BaseAbstractTest() {
     }
 
     @Test
-    @OnlyDescriptors("K2 has `compareTo`, that should be suppressed, due to #3196")
-    fun `enum should have functions on page`() {
+    fun`enum should have functions on page`() {
         val configuration = dokkaConfiguration {
             sourceSets {
                 sourceSet {
@@ -362,7 +361,38 @@ class KotlinEnumsTest : BaseAbstractTest() {
                 }
 
                 root.contentPage<ClasslikePageNode>("TestEnum") {
-                    assertHasFunctions("toBeImplemented", "valueOf", "values")
+                    assertHasFunctions("toBeImplemented")
+                    assertHasCompanionFunctions("valueOf", "values")
+                }
+            }
+        }
+    }
+
+    @Test
+    fun`enum should have entries property`() {
+        val configuration = dokkaConfiguration {
+            sourceSets {
+                sourceSet {
+                    sourceRoots = listOf("src/")
+                    classpath = listOf(commonStdlibPath!!, jvmStdlibPath!!)
+                }
+            }
+        }
+
+        testInline(
+            """
+            |/src/main/kotlin/basic/TestEnum.kt
+            |package testpackage
+            |
+            |enum class TestEnum {
+            |    FOO, BAR;
+            |}
+        """.trimMargin(),
+            configuration
+        ) {
+            pagesTransformationStage = { root ->
+                root.contentPage<ClasslikePageNode>("TestEnum") {
+                    assertHasCompanionProperty("entries")
                 }
             }
         }
@@ -457,7 +487,7 @@ class KotlinEnumsTest : BaseAbstractTest() {
         ) {
             renderingStage = { _, _ ->
                 val sourceLink = writerPlugin.writer.renderedContent("root/testpackage/-kotlin-enum/index.html")
-                    .select(".symbol .floating-right")
+                    .select(".symbol .source-link")
                     .select("a[href]")
                     .attr("href")
 

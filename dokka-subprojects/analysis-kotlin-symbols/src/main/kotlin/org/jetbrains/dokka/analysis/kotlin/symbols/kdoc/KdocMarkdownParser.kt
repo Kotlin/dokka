@@ -1,12 +1,12 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 package org.jetbrains.dokka.analysis.kotlin.symbols.kdoc
 
 import com.intellij.psi.PsiElement
+import com.intellij.psi.PsiRecursiveElementVisitor
 import org.jetbrains.dokka.analysis.markdown.jb.MarkdownParser
-import org.jetbrains.dokka.analysis.markdown.jb.MarkdownParser.Companion.fqDeclarationName
 import org.jetbrains.dokka.links.DRI
 import org.jetbrains.dokka.model.doc.*
 import org.jetbrains.dokka.model.doc.Suppress
@@ -14,7 +14,7 @@ import org.jetbrains.kotlin.kdoc.parser.KDocKnownTag
 import org.jetbrains.kotlin.kdoc.psi.impl.KDocLink
 import org.jetbrains.kotlin.kdoc.psi.impl.KDocSection
 import org.jetbrains.kotlin.kdoc.psi.impl.KDocTag
-import org.jetbrains.kotlin.psi.psiUtil.allChildren
+import org.jetbrains.kotlin.psi.psiUtil.checkDecompiledText
 
 internal fun parseFromKDocTag(
     kDocTag: KDocTag?,
@@ -34,8 +34,14 @@ internal fun parseFromKDocTag(
             listOf(kDocTag) + if (kDocTag.canHaveParent() && parseWithChildren) getAllKDocTags(findParent(kDocTag)) else emptyList()
         DocumentationNode(
             allTags.map { tag ->
-                val links = tag.allChildren.filterIsInstance<KDocLink>().associate { it.getLinkText() to externalDri(it) }
-                val externalDRIProvider = { linkText: String -> links[linkText] }
+                val links = mutableMapOf<String, KDocLink>()
+                tag.forEachDescendantOfType<KDocLink>(
+                    canGoInside = { it == tag || it !is KDocTag || (tag is KDocSection && it.knownTag == tag.knownTag) }
+                ) {
+                    links[it.getLinkText()] = it
+                }
+
+                val externalDRIProvider = { linkText: String -> links[linkText]?.let { externalDri(it) } }
 
                 when (tag.knownTag) {
                     null -> if (tag.name == null) Description(parseStringToDocNode(tag.getContent(), externalDRIProvider)) else CustomTagWrapper(
@@ -44,33 +50,31 @@ internal fun parseFromKDocTag(
                     )
                     KDocKnownTag.AUTHOR -> Author(parseStringToDocNode(tag.getContent(), externalDRIProvider))
                     KDocKnownTag.THROWS -> {
-                        val dri = pointedLink(tag)
                         Throws(
                             parseStringToDocNode(tag.getContent(), externalDRIProvider),
-                            dri?.fqDeclarationName() ?: tag.getSubjectName().orEmpty(),
-                            dri,
+                            tag.getSubjectName().orEmpty(),
+                            pointedLink(tag),
                         )
                     }
                     KDocKnownTag.EXCEPTION -> {
-                        val dri = pointedLink(tag)
                         Throws(
                             parseStringToDocNode(tag.getContent(), externalDRIProvider),
-                            dri?.fqDeclarationName() ?: tag.getSubjectName().orEmpty(),
-                            dri
+                            tag.getSubjectName().orEmpty(),
+                            pointedLink(tag)
                         )
                     }
                     KDocKnownTag.PARAM -> Param(
                         parseStringToDocNode(tag.getContent(), externalDRIProvider),
-                        tag.getSubjectName().orEmpty()
+                        tag.getSubjectName().orEmpty(),
+                        pointedLink(tag),
                     )
                     KDocKnownTag.RECEIVER -> Receiver(parseStringToDocNode(tag.getContent(), externalDRIProvider))
                     KDocKnownTag.RETURN -> Return(parseStringToDocNode(tag.getContent(), externalDRIProvider))
                     KDocKnownTag.SEE -> {
-                        val dri = pointedLink(tag)
                         See(
                             parseStringToDocNode(tag.getContent(), externalDRIProvider),
-                            dri?.fqDeclarationName() ?: tag.getSubjectName().orEmpty(),
-                            dri,
+                            tag.getSubjectName().orEmpty(),
+                            pointedLink(tag),
                         )
                     }
                     KDocKnownTag.SINCE -> Since(parseStringToDocNode(tag.getContent(), externalDRIProvider))
@@ -80,7 +84,11 @@ internal fun parseFromKDocTag(
                         tag.getSubjectName().orEmpty()
                     )
                     KDocKnownTag.SAMPLE -> Sample(
-                        parseStringToDocNode(tag.getContent(), externalDRIProvider),
+                        /**
+                         * All links should be left unresolved in a @sample doc section
+                         * Further they should be resolved by DefaultSamplesTransformer
+                         */
+                        parseStringToDocNode(tag.getContent()) { null },
                         tag.getSubjectName().orEmpty()
                     )
                     KDocKnownTag.SUPPRESS -> Suppress(parseStringToDocNode(tag.getContent(), externalDRIProvider))
@@ -99,3 +107,22 @@ private fun getAllKDocTags(kDocImpl: PsiElement): List<KDocTag> =
     kDocImpl.children.filterIsInstance<KDocTag>().filterNot { it is KDocSection } + kDocImpl.children.flatMap {
         getAllKDocTags(it)
     }
+
+// copied-pasted from [org.jetbrains.kotlin.psi.psiUtil.forEachDescendantOfType]
+private inline fun <reified T : PsiElement> PsiElement.forEachDescendantOfType(
+    crossinline canGoInside: (PsiElement) -> Boolean,
+    noinline action: (T) -> Unit
+) {
+    checkDecompiledText()
+    this.accept(object : PsiRecursiveElementVisitor() {
+        override fun visitElement(element: PsiElement) {
+            if (canGoInside(element)) {
+                super.visitElement(element)
+            }
+
+            if (element is T) {
+                action(element)
+            }
+        }
+    })
+}

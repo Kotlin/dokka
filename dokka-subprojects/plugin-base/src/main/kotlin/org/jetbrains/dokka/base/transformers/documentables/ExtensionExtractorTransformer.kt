@@ -1,11 +1,12 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 package org.jetbrains.dokka.base.transformers.documentables
 
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.*
+import org.jetbrains.dokka.ExperimentalDokkaApi
 import org.jetbrains.dokka.links.DRI
 import org.jetbrains.dokka.links.DriOfAny
 import org.jetbrains.dokka.model.*
@@ -48,31 +49,39 @@ public class ExtensionExtractorTransformer : DocumentableTransformer {
             ?.classlikes
             ?.map { async { it.addExtensionInformation(classGraph, extensionMap) } }
             .orEmpty()
+        val newTypealiases = (this@addExtensionInformation as? WithTypealiases)
+            ?.typealiases
+            ?.map { async { it.addExtensionInformation(classGraph, extensionMap) } }
+            .orEmpty()
 
         @Suppress("UNCHECKED_CAST")
         when (this@addExtensionInformation) {
-            is DPackage -> {
-                val newTypealiases = typealiases.map { async { it.addExtensionInformation(classGraph, extensionMap) } }
-                copy(classlikes = newClasslikes.awaitAll(), typealiases = newTypealiases.awaitAll())
-            }
+            is DPackage -> copy(
+                classlikes = newClasslikes.awaitAll(),
+                typealiases = newTypealiases.awaitAll(),
+            )
 
             is DClass -> copy(
                 classlikes = newClasslikes.awaitAll(),
+                typealiases = newTypealiases.awaitAll(),
                 extra = extra + findExtensions(classGraph, extensionMap)
             )
 
             is DEnum -> copy(
                 classlikes = newClasslikes.awaitAll(),
+                typealiases = newTypealiases.awaitAll(),
                 extra = extra + findExtensions(classGraph, extensionMap)
             )
 
             is DInterface -> copy(
                 classlikes = newClasslikes.awaitAll(),
+                typealiases = newTypealiases.awaitAll(),
                 extra = extra + findExtensions(classGraph, extensionMap)
             )
 
             is DObject -> copy(
                 classlikes = newClasslikes.awaitAll(),
+                typealiases = newTypealiases.awaitAll(),
                 extra = extra + findExtensions(classGraph, extensionMap)
             )
 
@@ -111,13 +120,27 @@ public class ExtensionExtractorTransformer : DocumentableTransformer {
     ): CallableExtensions? {
         val resultSet = mutableSetOf<Callable>()
 
-        fun collectFrom(element: DRI) {
-            extensionMap[element]?.let { resultSet.addAll(it) }
-            sourceSets.forEach { sourceSet -> classGraph[sourceSet]?.get(element)?.forEach { collectFrom(it) } }
+        fun collectFrom(element: DRI, isSupertype: Boolean) {
+            extensionMap[element]?.forEach { extension ->
+                // A companion extension belongs to the companion scope of its receiver type only.
+                // Such a scope is not inherited: it cannot be accessed through the name of a subtype
+                // (see KEEP-0449 §2.5), so companion extensions of supertypes are not collected here.
+                if (!isSupertype || !extension.isCompanionExtension()) resultSet.add(extension)
+            }
+            sourceSets.forEach { sourceSet ->
+                classGraph[sourceSet]?.get(element)?.forEach { collectFrom(it, isSupertype = true) }
+            }
         }
-        collectFrom(dri)
+        collectFrom(dri, isSupertype = false)
 
         return if (resultSet.isEmpty()) null else CallableExtensions(resultSet)
+    }
+
+    @OptIn(ExperimentalDokkaApi::class)
+    private fun Callable.isCompanionExtension(): Boolean = when (this) {
+        is DFunction -> extra[IsCompanion] != null
+        is DProperty -> extra[IsCompanion] != null
+        else -> false
     }
 
     private fun Callable.asPairsWithReceiverDRIs(): Sequence<Pair<DRI, Callable>> =
@@ -133,7 +156,8 @@ public class ExtensionExtractorTransformer : DocumentableTransformer {
         is DefinitelyNonNullable -> findReceiverDRIs(bound.inner)
         is TypeParameter ->
             if (this is DFunction && bound.dri == this.dri)
-                generics.find { it.name == bound.name }?.bounds?.asSequence()?.flatMap { findReceiverDRIs(it) }.orEmpty()
+                generics.find { it.name == bound.name }?.bounds?.asSequence()?.flatMap { findReceiverDRIs(it) }
+                    .orEmpty()
             else
                 emptySequence()
 
@@ -152,7 +176,10 @@ public class ExtensionExtractorTransformer : DocumentableTransformer {
 
 public data class CallableExtensions(val extensions: Set<Callable>) : ExtraProperty<Documentable> {
     public companion object Key : ExtraProperty.Key<Documentable, CallableExtensions> {
-        override fun mergeStrategyFor(left: CallableExtensions, right: CallableExtensions): MergeStrategy<Documentable> =
+        override fun mergeStrategyFor(
+            left: CallableExtensions,
+            right: CallableExtensions
+        ): MergeStrategy<Documentable> =
             MergeStrategy.Replace(CallableExtensions(left.extensions + right.extensions))
     }
 

@@ -1,5 +1,5 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 package locationProvider
@@ -19,7 +19,7 @@ import kotlin.test.assertEquals
 class Dokka010ExternalLocationProviderTest : BaseAbstractTest() {
     private val testDataDir =
         getTestDataDir("locationProvider").toAbsolutePath().toString().removePrefix("/").let { "/$it" }
-    private val kotlinLang = "https://kotlinlang.org/api/latest/jvm/stdlib"
+    private val kotlinLang = "https://kotlinlang.org/api/core"
     private val packageListURL = URL("file://$testDataDir/old-package-list")
     private val configuration = dokkaConfiguration {
         sourceSets {
@@ -32,7 +32,7 @@ class Dokka010ExternalLocationProviderTest : BaseAbstractTest() {
 
     private fun getTestLocationProvider(context: DokkaContext? = null): Dokka010ExternalLocationProvider {
         val dokkaContext = context ?: DokkaContext.create(configuration, logger, emptyList())
-        val packageList = PackageList.load(packageListURL, 8, true)!!
+        val packageList = PackageList.loadWithoutCache(packageListURL, 8, true)!!
         val externalDocumentation =
             ExternalDocumentation(URL(kotlinLang), packageList)
         return Dokka010ExternalLocationProvider(externalDocumentation, ".html", dokkaContext)

@@ -1,10 +1,12 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 package translators
 
 import org.jetbrains.dokka.DokkaConfiguration
+import org.jetbrains.dokka.Platform
+import org.jetbrains.dokka.analysis.kotlin.markdown.MARKDOWN_ELEMENT_FILE_NAME
 import org.jetbrains.dokka.base.signatures.KotlinSignatureUtils.modifiers
 import org.jetbrains.dokka.base.testApi.testRunner.BaseAbstractTest
 import org.jetbrains.dokka.links.DRI
@@ -13,7 +15,6 @@ import org.jetbrains.dokka.model.*
 import org.jetbrains.dokka.model.doc.*
 import utils.text
 import kotlin.test.*
-import utils.OnlyDescriptors
 
 class DefaultDescriptorToDocumentableTranslatorTest : BaseAbstractTest() {
     val configuration = dokkaConfiguration {
@@ -826,32 +827,32 @@ val soapXml = node("soap-env:Envelope", soapAttrs,
 
                 assertSeeTag(
                     tag = documentationTags[1],
-                    expectedName = "kotlin.collections.List",
+                    expectedName = "List",
                     expectedDescription = "stdlib list"
                 )
                 assertSeeTag(
                     tag = documentationTags[2],
-                    expectedName = "kotlin.collections.Map",
+                    expectedName = "Map",
                     expectedDescription = "stdlib map"
                 )
                 assertSeeTag(
                     tag = documentationTags[3],
-                    expectedName = "com.example.util.CollectionExtensions.emptyMap",
+                    expectedName = "emptyMap",
                     expectedDescription = "static emptyMap"
                 )
                 assertSeeTag(
                     tag = documentationTags[4],
-                    expectedName = "com.example.util.CollectionExtensions.emptyList",
+                    expectedName = "emptyList",
                     expectedDescription = "static emptyList"
                 )
                 assertSeeTag(
                     tag = documentationTags[5],
-                    expectedName = "com.example.util.CollectionExtensions.emptySet",
+                    expectedName = "emptySet",
                     expectedDescription = "static emptySet"
                 )
                 assertSeeTag(
                     tag = documentationTags[6],
-                    expectedName = "com.example.util.CollectionExtensions.property",
+                    expectedName = "property",
                     expectedDescription = "static property"
                 )
             }
@@ -909,9 +910,20 @@ val soapXml = node("soap-env:Envelope", soapAttrs,
                                 )),
                                 P(listOf(
                                     Text("This method may be used to iterate over the constants.")
+                                )),
+                                P(listOf(
+                                    Text(
+                                        "The function returns a new instance of the array on every call. " +
+                                                "The array could be mutated, so working with it may also require " +
+                                                "defensive copying. Consider using "),
+                                    CodeInline(listOf(Text("entries"))),
+                                    Text(
+                                        " property as a more efficient alternative returning " +
+                                                "an immutable list of enum entries."
+                                    )
                                 ))
                             ),
-                            name = "MARKDOWN_FILE"
+                            name = MARKDOWN_ELEMENT_FILE_NAME
                         )
                     )
                 ))
@@ -966,15 +978,19 @@ val soapXml = node("soap-env:Envelope", soapAttrs,
                             children = listOf(
                                 P(listOf(
                                     Text(
-                                        "Returns a representation of an immutable list of all enum entries, " +
-                                                "in the order they're declared."
+                                        "Returns an immutable "
                                     ),
-                                )),
-                                P(listOf(
-                                    Text("This method may be used to iterate over the enum entries.")
+                                    DocumentationLink(
+                                        DRI("kotlin.enums", "EnumEntries"),
+                                        listOf(Text("kotlin.enums.EnumEntries")),
+                                        params = mapOf("href" to "[kotlin.enums.EnumEntries]")
+                                    ),
+                                    Text(
+                                        " list containing the constants of this enum type, in the order they're declared."
+                                    )
                                 ))
                             ),
-                            name = "MARKDOWN_FILE"
+                            name = MARKDOWN_ELEMENT_FILE_NAME
                         )
                     )
                 ))
@@ -983,7 +999,6 @@ val soapXml = node("soap-env:Envelope", soapAttrs,
         }
     }
 
-    @OnlyDescriptors("Fix kdoc link") // TODO
     @Test
     fun `should have documentation for synthetic Enum valueOf functions`() {
         testInline(
@@ -1023,7 +1038,7 @@ val soapXml = node("soap-env:Envelope", soapAttrs,
                                     )
                                 ))
                             ),
-                            name = "MARKDOWN_FILE"
+                            name = MARKDOWN_ELEMENT_FILE_NAME
                         )
                     ),
                     Throws(
@@ -1033,7 +1048,7 @@ val soapXml = node("soap-env:Envelope", soapAttrs,
                                     Text("if this enum type has no constant with the specified name")
                                 ))
                             ),
-                            name = "MARKDOWN_FILE"
+                            name = MARKDOWN_ELEMENT_FILE_NAME
                         ),
                         name = "kotlin.IllegalArgumentException",
                         exceptionAddress = DRI(
@@ -1077,6 +1092,7 @@ val soapXml = node("soap-env:Envelope", soapAttrs,
             }
         }
     }
+
 }
 
 private sealed class TestSuite {

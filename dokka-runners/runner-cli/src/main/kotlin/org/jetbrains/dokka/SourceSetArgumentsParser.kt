@@ -1,5 +1,5 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 package org.jetbrains.dokka
@@ -107,6 +107,11 @@ internal fun parseSourceSet(moduleName: String, args: Array<String>): DokkaConfi
         description = "Paths to files to be suppressed. Accepts multiple paths separated by semicolons."
     ).delimiter(";")
 
+    val suppressAnnotatedWith by parser.option(
+        ArgType.String,
+        description = "List of annotation FQNs to suppress declarations annotated with. Accepts multiple values separated by semicolons."
+    ).delimiter(";")
+
     val analysisPlatform: Platform by parser.option(
         ArgTypePlatform,
         description = "Platform used for setting up analysis"
@@ -159,7 +164,17 @@ internal fun parseSourceSet(moduleName: String, args: Array<String>): DokkaConfi
         override val noStdlibLink = noStdlibLink
         override val noJdkLink = noJdkLink
         override val suppressedFiles = suppressedFiles.toMutableSet()
+        override val suppressAnnotatedWith: Set<String> = suppressAnnotatedWith.toSet()
+            .ifEmpty { DokkaDefaults.suppressAnnotatedWith }.toMutableSet()
         override val documentedVisibilities: Set<DokkaConfiguration.Visibility> = documentedVisibilities.toSet()
             .ifEmpty { DokkaDefaults.documentedVisibilities }
+
+        override fun equals(other: Any?): Boolean {
+            return sourceSetID == (other as? DokkaConfiguration.DokkaSourceSet)?.sourceSetID
+        }
+
+        override fun hashCode(): Int {
+            return sourceSetID.hashCode()
+        }
     }
 }

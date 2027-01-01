@@ -1,21 +1,194 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 package translators
 
 import org.jetbrains.dokka.base.testApi.testRunner.BaseAbstractTest
+import org.jetbrains.dokka.links.Callable
 import org.jetbrains.dokka.links.DRI
+import org.jetbrains.dokka.links.JavaClassReference
 import org.jetbrains.dokka.model.DModule
 import org.jetbrains.dokka.model.childrenOfType
+import org.jetbrains.dokka.model.dfs
+import org.jetbrains.dokka.model.DFunction
 import org.jetbrains.dokka.model.doc.*
 import org.jetbrains.dokka.model.firstChildOfType
 import org.jetbrains.dokka.model.firstMemberOfType
+import utils.OnlyJavaPsi
 import utils.text
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 class JavadocParserTest : BaseAbstractTest() {
+
+    @Test
+    fun `should not fail for javadoc links with type parameters #4117`() {
+        val configuration = dokkaConfiguration {
+            sourceSets {
+                sourceSet {
+                    sourceRoots = listOf("src/main/java")
+                }
+            }
+        }
+
+        testInline(
+            """
+            /src/main/java/sample/Foo.java
+            import java.util.List;
+
+            public class Foo {
+                /**
+                 * {@link List<I>}
+                 * @see List<I>
+                 */
+                public <I> List<I> foo() {
+                    return null;
+                }
+            }
+            """.trimIndent(),
+            configuration
+        ) {
+            documentablesMergingStage = {
+                val fn = it.dfs {
+                    it.name == "foo"
+                } as DFunction
+                val  description = fn.documentation.values.single().children[0] as Description
+                val  see = fn.documentation.values.single().children[1] as See
+
+                with(description.dfs { it is DocumentationLink } as DocumentationLink)  {
+                    assertEquals("List", dri.classNames)
+                    assertEquals("java.util", dri.packageName)
+                    assertNull(dri.callable)
+                    assertEquals("List", this.text())
+                }
+                with(see)  {
+                    assertEquals("List", address?.classNames)
+                    assertEquals("java.util", address?.packageName)
+                    assertNull(address?.callable)
+                    assertEquals("java.util.List", name)
+                }
+            }
+        }
+    }
+
+    @OnlyJavaPsi("Symbol-based Java analysis represents the overriding getter as a synthetic property")
+    @Test
+    fun `should resolve javadoc link to a method overriding a classpath method #4543`() {
+        val configuration = dokkaConfiguration {
+            sourceSets {
+                sourceSet {
+                    sourceRoots = listOf("src/main/java")
+                }
+            }
+        }
+
+        testInline(
+            """
+            /src/main/java/sample/StringList.java
+            package sample;
+            import java.util.LinkedList;
+
+            public class StringList extends LinkedList<String> {
+                /**
+                 * no class: {@link #getFirst() a}
+                 * with class: {@link StringList#getFirst() b}
+                 * parent: {@link LinkedList#getFirst() c}
+                 */
+                @Override
+                public String getFirst() {
+                    return super.getFirst();
+                }
+            }
+            """.trimIndent(),
+            configuration
+        ) {
+            documentablesMergingStage = { module ->
+                val fn = module.dfs { it.name == "getFirst" && it is DFunction } as DFunction
+                val description = fn.documentation.values.single().children
+                    .filterIsInstance<Description>().single()
+
+                val allLinks = mutableListOf<DocumentationLink>()
+                fun collect(node: DocTag) {
+                    if (node is DocumentationLink) allLinks += node
+                    node.children.forEach { collect(it) }
+                }
+                description.children.forEach { collect(it) }
+
+                // All three links must resolve, and the ones without an explicit parent class
+                // must point to the overriding (child) declaration in StringList, not the parent.
+                assertEquals(3, allLinks.size, "Expected all three @link references to resolve")
+
+                val noClassLink = allLinks.single { it.text().trim() == "a" }
+                val withClassLink = allLinks.single { it.text().trim() == "b" }
+                val parentLink = allLinks.single { it.text().trim() == "c" }
+
+                assertEquals(DRI("sample", "StringList", Callable("getFirst", null, emptyList())), noClassLink.dri)
+                assertEquals(DRI("sample", "StringList", Callable("getFirst", null, emptyList())), withClassLink.dri)
+                assertEquals(DRI("java.util", "LinkedList", Callable("getFirst", null, emptyList())), parentLink.dri)
+
+                assertEquals(
+                    0,
+                    logger.warningsCount,
+                    "There should be no unresolved JavaDoc link warnings"
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `should resolve ambiguous JavaDoc link to several overloads`() {
+        val configuration = dokkaConfiguration {
+            sourceSets {
+                sourceSet {
+                    sourceRoots = listOf("src/main/java")
+                }
+            }
+        }
+
+        testInline(
+            """
+            /src/main/java/sample/Overloads.java
+            package sample;
+
+            public class Overloads {
+                /**
+                 * link: {@link #foo n}
+                 */
+                public void doc() {}
+
+                public void foo(int x) {}
+                public void foo(String s) {}
+            }
+            """.trimIndent(),
+            configuration
+        ) {
+            documentablesMergingStage = { module ->
+                val doc = module.dfs { it.name == "doc" && it is DFunction } as DFunction
+                val description = doc.documentation.values.single().children
+                    .filterIsInstance<Description>().single()
+
+                val allLinks = mutableListOf<DocumentationLink>()
+                fun collect(node: DocTag) {
+                    if (node is DocumentationLink) allLinks += node
+                    node.children.forEach { collect(it) }
+                }
+                description.children.forEach { collect(it) }
+
+                // A paren-less reference carries no signature to pick a specific overload. Since Dokka
+                // links to a single declaration, it must still resolve to one of the existing overloads.
+                val link = allLinks.single { it.text().trim() == "n" }
+                assertEquals(DRI("sample", "Overloads", Callable("foo", null, listOf(JavaClassReference("int")))), link.dri)
+
+                assertEquals(
+                    0,
+                    logger.warningsCount,
+                    "There should be no unresolved JavaDoc link warnings"
+                )
+            }
+        }
+    }
 
     private fun performJavadocTest(testOperation: (DModule) -> Unit) {
         val configuration = dokkaConfiguration {

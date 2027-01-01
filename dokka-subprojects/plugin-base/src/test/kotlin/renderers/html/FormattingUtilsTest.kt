@@ -1,5 +1,5 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 package renderers.html
@@ -72,6 +72,24 @@ class FormattingUtilsTest {
         val expectedHtml = """
             <html>
               <body><span>Dokkkkkkka</span><wbr></wbr><span>Is</span><wbr></wbr><span>The</span><wbr></wbr><span><span>Best</span></span></body>
+            </html>
+        """.trimIndent()
+
+        val html = createHTML(prettyPrint = true).html {
+            body {
+                buildBreakableText(testedText)
+            }
+        }
+
+        assertEquals(expectedHtml.trim(), html.trim())
+    }
+
+    @Test
+    fun `should build breakable text for underscore separated notation`(){
+        val testedText = "THIS_IS_UNDERSCORE_SEPARATED"
+        val expectedHtml = """
+            <html>
+              <body><span>THIS_</span><wbr></wbr><span>IS_</span><wbr></wbr><span>UNDERSCORE_</span><wbr></wbr><span>SEPARATED</span></body>
             </html>
         """.trimIndent()
 

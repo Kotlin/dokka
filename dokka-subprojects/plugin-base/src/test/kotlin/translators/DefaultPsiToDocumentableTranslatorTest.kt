@@ -1,16 +1,20 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 package translators
 
 import org.jetbrains.dokka.DokkaConfiguration
 import org.jetbrains.dokka.DokkaConfiguration.Visibility
+import org.jetbrains.dokka.analysis.kotlin.markdown.MARKDOWN_ELEMENT_FILE_NAME
 import org.jetbrains.dokka.base.testApi.testRunner.BaseAbstractTest
 import org.jetbrains.dokka.links.DRI
 import org.jetbrains.dokka.links.PointingToDeclaration
 import org.jetbrains.dokka.model.*
+import org.jetbrains.dokka.model.Nullable
 import org.jetbrains.dokka.model.doc.*
+import utils.OnlyJavaPsi
+import utils.OnlyJavaSymbols
 import kotlin.test.*
 
 class DefaultPsiToDocumentableTranslatorTest : BaseAbstractTest() {
@@ -384,6 +388,7 @@ class DefaultPsiToDocumentableTranslatorTest : BaseAbstractTest() {
 //        }
 //    }
 
+    @OnlyJavaPsi("synthetic: #4250 AA generate an extra synthetic property `a: String` with the getter String getA()")
     @Test
     fun `should preserve regular functions that are named like getters, but are not getters`() {
         testInline(
@@ -555,6 +560,8 @@ class DefaultPsiToDocumentableTranslatorTest : BaseAbstractTest() {
         }
     }
 
+
+    @OnlyJavaPsi("synthetic: #4250 AA's synthetic Java property is treated as Public (incorrectly)")
     @Test
     fun `should not associate accessors with field because field is public api`() {
         val configuration = dokkaConfiguration {
@@ -568,7 +575,6 @@ class DefaultPsiToDocumentableTranslatorTest : BaseAbstractTest() {
                 }
             }
         }
-
         testInline(
             """
             |/src/test/A.java
@@ -718,7 +724,7 @@ class DefaultPsiToDocumentableTranslatorTest : BaseAbstractTest() {
                 )
                 val expectedArrayType = GenericTypeConstructor(
                     dri = DRI("kotlin", "Array", target = PointingToDeclaration),
-                    projections = listOf(expectedType)
+                    projections = listOf(Invariance(expectedType))
                 )
 
                 val classWithEnumUsage = module.packages.single().classlikes.single { it.name == "ContainingEnumType" }
@@ -769,7 +775,7 @@ class DefaultPsiToDocumentableTranslatorTest : BaseAbstractTest() {
                                     ),
                                 ))
                             ),
-                            name = "MARKDOWN_FILE"
+                            name = MARKDOWN_ELEMENT_FILE_NAME
                         )
                     ),
                     Return(
@@ -779,7 +785,7 @@ class DefaultPsiToDocumentableTranslatorTest : BaseAbstractTest() {
                                     Text("an array containing the constants of this enum type, in the order they're declared")
                                 ))
                             ),
-                            name = "MARKDOWN_FILE"
+                            name = MARKDOWN_ELEMENT_FILE_NAME
                         )
                     )
                 ))
@@ -791,12 +797,14 @@ class DefaultPsiToDocumentableTranslatorTest : BaseAbstractTest() {
                         classNames = "Array"
                     ),
                     projections = listOf(
-                        GenericTypeConstructor(
-                            dri = DRI(
-                                packageName = "test",
-                                classNames = "JavaEnum"
-                            ),
-                            projections = emptyList()
+                        Invariance(
+                            GenericTypeConstructor(
+                                dri = DRI(
+                                    packageName = "test",
+                                    classNames = "JavaEnum"
+                                ),
+                                projections = emptyList()
+                            )
                         )
                     )
                 )
@@ -805,6 +813,7 @@ class DefaultPsiToDocumentableTranslatorTest : BaseAbstractTest() {
         }
     }
 
+    @OnlyJavaPsi("type-mapping: in the inherited `valueOf`, kotlin.String instead of java.lang.String in parameters")
     @Test
     fun `should have documentation for synthetic Enum valueOf functions`() {
         testInline(
@@ -839,7 +848,7 @@ class DefaultPsiToDocumentableTranslatorTest : BaseAbstractTest() {
                                     )
                                 ))
                             ),
-                            name = "MARKDOWN_FILE"
+                            name = MARKDOWN_ELEMENT_FILE_NAME
                         )
                     ),
                     Return(
@@ -849,7 +858,7 @@ class DefaultPsiToDocumentableTranslatorTest : BaseAbstractTest() {
                                     Text("the enum constant with the specified name")
                                 ))
                             ),
-                            name = "MARKDOWN_FILE"
+                            name = MARKDOWN_ELEMENT_FILE_NAME
                         )
                     ),
                     Throws(
@@ -865,7 +874,7 @@ class DefaultPsiToDocumentableTranslatorTest : BaseAbstractTest() {
                                     Text("if this enum type has no constant with the specified name")
                                 ))
                             ),
-                            name = "MARKDOWN_FILE"
+                            name = MARKDOWN_ELEMENT_FILE_NAME
                         )
                     ),
                 ))
@@ -1019,6 +1028,39 @@ class DefaultPsiToDocumentableTranslatorTest : BaseAbstractTest() {
                 val constructorDRI = testedClass.constructors.first().dri
                 assertEquals("org.test", constructorDRI.packageName)
                 assertEquals("A", constructorDRI.classNames)
+            }
+        }
+    }
+
+    /**
+     * Reproduces https://github.com/Kotlin/dokka/issues/4621
+     */
+    @Test
+    fun `constant field initialized with a nested method call is documented`() {
+        testInline(
+            """
+            |/src/main/java/sample/Store.java
+            |package sample;
+            |
+            |public class Store {
+            |    /** The value. */
+            |    public static final String VALUE = String.valueOf(Integer.parseInt("1"));
+            |
+            |    /** The home. */
+            |    public static final String HOME = Paths.get(System.getProperty("user.home")).toString();
+            |}
+            """.trimIndent(),
+            configuration
+        ) {
+            documentablesMergingStage = { module ->
+                val properties = module.packages.single().classlikes.single { it.name == "Store" }
+                    .properties.associateBy { it.name }
+                assertEquals(setOf("VALUE", "HOME"), properties.keys.toSet())
+                assertEquals(
+                    "The value.",
+                    properties.getValue("VALUE").documentation.values.single()
+                        .firstChildOfTypeOrNull<Description>()?.firstMemberOfType<Text>()?.body
+                )
             }
         }
     }

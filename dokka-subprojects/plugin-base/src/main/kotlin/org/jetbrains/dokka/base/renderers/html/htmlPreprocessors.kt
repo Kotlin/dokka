@@ -1,5 +1,5 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 package org.jetbrains.dokka.base.renderers.html
@@ -54,19 +54,19 @@ public class CustomResourceInstaller(
 
 public class ScriptsInstaller(private val dokkaContext: DokkaContext) : PageTransformer {
 
-    // scripts ending with `_deferred.js` are loaded with `defer`, otherwise `async`
+    /*
+    * By default, scripts are loaded as `async` scripts.
+     * Scripts ending with `_deferred.js` are loaded with `defer`.
+     * Scripts ending with `_blocking.js` are loaded as regular i.e. blocking scripts
+     */
     private val scriptsPages = listOf(
-        "scripts/clipboard.js",
+        // it's important for this script to be blocking because other scripts depend on it
+        "scripts/safe-local-storage_blocking.js",
         "scripts/navigation-loader.js",
         "scripts/platform-content-handler.js",
         "scripts/main.js",
         "scripts/prism.js",
-
-        // It's important for this script to be deferred because it has logic that makes decisions based on
-        // rendered elements (for instance taking their clientWidth), and if not all styles are loaded/applied
-        // at the time of inspecting them, it will give incorrect results and might lead to visual bugs.
-        // should be easy to test if you open any page in incognito or by reloading it (Ctrl+Shift+R)
-        "scripts/symbol-parameters-wrapper_deferred.js",
+        "ui-kit/ui-kit.min.js"
     )
 
     override fun invoke(input: RootPageNode): RootPageNode =
@@ -86,7 +86,7 @@ public class StylesInstaller(private val dokkaContext: DokkaContext) : PageTrans
         "styles/main.css",
         "styles/prism.css",
         "styles/logo-styles.css",
-        "styles/font-jb-sans-auto.css"
+        "ui-kit/ui-kit.min.css"
     )
 
     override fun invoke(input: RootPageNode): RootPageNode =
@@ -102,34 +102,50 @@ public class StylesInstaller(private val dokkaContext: DokkaContext) : PageTrans
 
 public object AssetsInstaller : PageTransformer {
     private val imagesPages = listOf(
-        "images/arrow_down.svg",
-        "images/logo-icon.svg",
-        "images/go-to-top-icon.svg",
-        "images/footer-go-to-link.svg",
-        "images/anchor-copy-button.svg",
-        "images/copy-icon.svg",
-        "images/copy-successful-icon.svg",
-        "images/theme-toggle.svg",
+        // images
+        "images/abstract-class-kotlin.svg",
+        "images/abstract-class.svg",
+        "images/annotation-kotlin.svg",
+        "images/annotation.svg",
+        "images/arrow-down.svg",
         "images/burger.svg",
+        "images/check.svg",
+        "images/checkbox-off.svg",
+        "images/checkbox-on.svg",
+        "images/class-kotlin.svg",
+        "images/class.svg",
+        "images/cross.svg",
+        "images/enum-kotlin.svg",
+        "images/enum.svg",
+        "images/exception-class.svg",
+        "images/field-value.svg",
+        "images/field-variable.svg",
+        "images/filter.svg",
+        "images/function.svg",
+        "images/go-to-top-icon.svg",
         "images/homepage.svg",
+        "images/interface-kotlin.svg",
+        "images/interface.svg",
+        "images/logo-icon.svg",
+        "images/object.svg",
+        "images/placeholder.svg",
+        "images/theme-toggle.svg",
+        "images/typealias-kotlin.svg",
+        "images/copy-icon.svg",
+        "images/success-icon.svg",
+        "images/anchor-copy-icon.svg",
 
-        // navigation icons
-        "images/nav-icons/abstract-class.svg",
-        "images/nav-icons/abstract-class-kotlin.svg",
-        "images/nav-icons/annotation.svg",
-        "images/nav-icons/annotation-kotlin.svg",
-        "images/nav-icons/class.svg",
-        "images/nav-icons/class-kotlin.svg",
-        "images/nav-icons/enum.svg",
-        "images/nav-icons/enum-kotlin.svg",
-        "images/nav-icons/exception-class.svg",
-        "images/nav-icons/field-value.svg",
-        "images/nav-icons/field-variable.svg",
-        "images/nav-icons/function.svg",
-        "images/nav-icons/interface.svg",
-        "images/nav-icons/interface-kotlin.svg",
-        "images/nav-icons/object.svg",
-        "images/nav-icons/typealias-kotlin.svg",
+        // fonts
+        "ui-kit/fonts/inter-latin-400-italic.woff",
+        "ui-kit/fonts/inter-latin-400-italic.woff2",
+        "ui-kit/fonts/inter-latin-400-normal.woff",
+        "ui-kit/fonts/inter-latin-400-normal.woff2",
+        "ui-kit/fonts/inter-latin-600-normal.woff",
+        "ui-kit/fonts/inter-latin-600-normal.woff2",
+        "ui-kit/fonts/jetbrains-mono-latin-400-normal.woff",
+        "ui-kit/fonts/jetbrains-mono-latin-400-normal.woff2",
+        "ui-kit/fonts/jetbrains-mono-latin-600-normal.woff",
+        "ui-kit/fonts/jetbrains-mono-latin-600-normal.woff2"
     )
 
     override fun invoke(input: RootPageNode): RootPageNode = input.modified(

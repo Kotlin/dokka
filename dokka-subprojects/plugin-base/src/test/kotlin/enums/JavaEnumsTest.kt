@@ -1,5 +1,5 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 package enums
@@ -45,7 +45,7 @@ class JavaEnumsTest : BaseAbstractTest() {
 
         testInline(
             """
-            |/src/main/java/basic/JavaEnum.java
+            |/src/main/java/testpackage/JavaEnum.java
             |package testpackage
             |
             |/**
@@ -60,13 +60,13 @@ class JavaEnumsTest : BaseAbstractTest() {
         ) {
             renderingStage = { _, _ ->
                 val enumPage = writerPlugin.writer.renderedContent("root/testpackage/-java-enum/index.html")
-                val sourceLink = enumPage.select(".symbol .floating-right")
+                val sourceLink = enumPage.select(".symbol .source-link")
                     .select("a[href]")
                     .attr("href")
 
 
                 assertEquals(
-                    "https://github.com/user/repo/tree/master/src/main/java/basic/JavaEnum.java#L6",
+                    "https://github.com/user/repo/tree/master/src/main/java/testpackage/JavaEnum.java#L6",
                     sourceLink
                 )
             }

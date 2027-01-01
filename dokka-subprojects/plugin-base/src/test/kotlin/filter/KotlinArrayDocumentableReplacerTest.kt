@@ -1,5 +1,5 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 package filter
@@ -10,10 +10,10 @@ import org.jetbrains.dokka.model.DClass
 import org.jetbrains.dokka.model.FunctionalTypeConstructor
 import org.jetbrains.dokka.model.GenericTypeConstructor
 import org.jetbrains.dokka.model.Invariance
+import org.jetbrains.dokka.model.WithTypealiases
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
-import utils.OnlyDescriptors
 
 class KotlinArrayDocumentableReplacerTest : BaseAbstractTest() {
     private val configuration = dokkaConfiguration {
@@ -137,6 +137,35 @@ class KotlinArrayDocumentableReplacerTest : BaseAbstractTest() {
         }
     }
 
+    @Test
+    fun `nested typealias with array type`() {
+        testInline(
+            """
+            |/src/main/kotlin/basic/Test.kt
+            |package example
+            |
+            |class Foo {
+            |    typealias arr = Array<Int>
+            |}
+            |
+            |
+        """.trimMargin(),
+            configuration
+        ) {
+            preMergeDocumentablesTransformationStage = {
+                val arrTypealias = (it.firstOrNull()
+                    ?.packages?.firstOrNull()
+                    ?.classlikes?.firstOrNull() as? WithTypealiases)
+                    ?.typealiases?.firstOrNull()
+
+                assertEquals(
+                    GenericTypeConstructor(DRI("kotlin", "IntArray"), emptyList()),
+                    arrTypealias?.underlyingType?.values?.firstOrNull()
+                )
+            }
+        }
+    }
+
     // Unreal case: Upper bound of a type parameter cannot be an array
     @Test
     fun `generic fun and class`() {
@@ -164,16 +193,17 @@ class KotlinArrayDocumentableReplacerTest : BaseAbstractTest() {
         }
     }
 
-    @OnlyDescriptors("Fix module.contentScope in new Standalone API") // TODO fix module.contentScope [getKtModuleForKtElement]
     @Test
     fun `no jvm source set`() {
         val configurationWithNoJVM = dokkaConfiguration {
             sourceSets {
                 sourceSet {
+                    name = "jvm"
                     sourceRoots = listOf("src/main/kotlin/basic/Test.kt")
                     analysisPlatform = "jvm"
                 }
                 sourceSet {
+                    name = "js"
                     sourceRoots = listOf("src/main/kotlin/basic/TestJS.kt")
                     analysisPlatform = "js"
                 }

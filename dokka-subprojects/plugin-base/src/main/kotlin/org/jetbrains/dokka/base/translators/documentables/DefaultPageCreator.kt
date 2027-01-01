@@ -1,10 +1,12 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 package org.jetbrains.dokka.base.translators.documentables
 
 import org.jetbrains.dokka.DokkaConfiguration.DokkaSourceSet
+import org.jetbrains.dokka.ExperimentalDokkaApi
+import org.jetbrains.dokka.Platform
 import org.jetbrains.dokka.base.DokkaBaseConfiguration
 import org.jetbrains.dokka.base.resolvers.anchors.SymbolAnchorHint
 import org.jetbrains.dokka.base.signatures.SignatureProvider
@@ -24,6 +26,10 @@ import org.jetbrains.dokka.pages.*
 import org.jetbrains.dokka.utilities.DokkaLogger
 import org.jetbrains.dokka.analysis.kotlin.internal.DocumentableSourceLanguageParser
 import org.jetbrains.dokka.analysis.kotlin.internal.DocumentableLanguage
+import org.jetbrains.dokka.base.DokkaBaseInternalConfiguration
+import org.jetbrains.dokka.base.pages.AllTypesPageNode
+import org.jetbrains.dokka.base.transformers.pages.annotations.SinceKotlinVersion
+import kotlin.collections.setOf
 import kotlin.reflect.KClass
 
 internal typealias GroupedTags = Map<KClass<out TagWrapper>, List<Pair<DokkaSourceSet?, TagWrapper>>>
@@ -47,8 +53,18 @@ public open class DefaultPageCreator(
     protected val separateInheritedMembers: Boolean =
         configuration?.separateInheritedMembers ?: DokkaBaseConfiguration.separateInheritedMembersDefault
 
-    public open fun pageForModule(m: DModule): ModulePageNode =
-        ModulePageNode(m.name.ifEmpty { "<root>" }, contentForModule(m), listOf(m), m.packages.map(::pageForPackage))
+    public open fun pageForModule(m: DModule): ModulePageNode {
+        val packagePages = m.packages.map(::pageForPackage)
+        return ModulePageNode(
+            name = m.name.ifEmpty { "<root>" },
+            content = contentForModule(m),
+            documentables = listOf(m),
+            children = when {
+                m.needAllTypesPage() -> packagePages + AllTypesPageNode(content = contentForAllTypes(m))
+                else -> packagePages
+            }
+        )
+    }
 
     /**
      * We want to generate separated pages for no-actual typealias.
@@ -57,7 +73,8 @@ public open class DefaultPageCreator(
      * @see ActualTypealias
      */
     private fun List<Documentable>.filterOutActualTypeAlias(): List<Documentable> {
-        fun List<Documentable>.hasExpectClass(dri: DRI) = find { it is DClasslike && it.dri == dri && it.expectPresentInSet != null } != null
+        fun List<Documentable>.hasExpectClass(dri: DRI) =
+            find { it is DClasslike && it.dri == dri && it.expectPresentInSet != null } != null
         return this.filterNot { it is DTypeAlias && this.hasExpectClass(it.dri) }
     }
 
@@ -133,16 +150,17 @@ public open class DefaultPageCreator(
         val nestedClasslikes = classlikes.flatMap { it.classlikes }
         val functions = classlikes.flatMap { it.filteredFunctions }
         val props = classlikes.flatMap { it.filteredProperties }
+        val typealiases = classlikes.flatMap { (it as? WithTypealiases)?.typealiases.orEmpty() }
         val entries = classlikes.flatMap { if (it is DEnum) it.entries else emptyList() }
 
         val childrenPages = constructors.map(::pageForFunction) +
                 if (mergeImplicitExpectActualDeclarations)
-                    nestedClasslikes.mergeClashingDocumentable().map(::pageForClasslikes) +
+                    (nestedClasslikes + typealiases).mergeClashingDocumentable().map(::pageForClasslikes) +
                             functions.mergeClashingDocumentable().map(::pageForFunctions) +
                             props.mergeClashingDocumentable().map(::pageForProperties) +
                             entries.mergeClashingDocumentable().map(::pageForEnumEntries)
                 else
-                    nestedClasslikes.renameClashingDocumentable().map(::pageForClasslike) +
+                    (nestedClasslikes + typealiases).renameClashingDocumentable().map(::pageForClasslike) +
                             functions.renameClashingDocumentable().map(::pageForFunction) +
                             props.renameClashingDocumentable().mapNotNull(::pageForProperty) +
                             entries.renameClashingDocumentable().map(::pageForEnumEntry)
@@ -270,7 +288,75 @@ public open class DefaultPageCreator(
                     documentations.first()?.let { firstParagraphComment(kind = ContentKind.Comment, content = it.root) }
                 }
             }
+
+            if (m.needAllTypesPage()) {
+                header(2, "Index", kind = ContentKind.Cover)
+                link("All Types", AllTypesPageNode.DRI)
+            }
         }
+    }
+
+    private fun contentForAllTypes(m: DModule): ContentGroup = contentBuilder.contentFor(m) {
+        group(kind = ContentKind.Cover) {
+            cover(m.name)
+        }
+
+        block(
+            name = "All Types",
+            level = 2,
+            kind = ContentKind.AllTypes,
+            elements = m.packages.flatMap { it.classlikes + it.typealiases }.filterOutActualTypeAlias(),
+            sourceSets = m.sourceSets.toSet(),
+            needsAnchors = true,
+            headers = listOf(
+                headers("Name")
+            )
+        ) { typelike ->
+
+            val comment = typelike.sourceSets.mapNotNull { sourceSet ->
+                typelike.descriptions[sourceSet]?.let { sourceSet to it }
+            }.selectBestVariant { firstParagraphBrief(it.root) }
+
+            val sinceKotlinTag = typelike.customTags[SinceKotlinVersion.SINCE_KOTLIN_TAG_NAME]?.let { sourceSetTag ->
+                typelike.sourceSets.mapNotNull { sourceSet ->
+                    sourceSetTag[sourceSet]?.let { sourceSet to it }
+                }.minByOrNull { (sourceSet, tagWrapper) ->
+                    SinceKotlinVersion.extractSinceKotlinVersionFromCustomTag(
+                        tagWrapper = tagWrapper,
+                        platform = sourceSet.analysisPlatform
+                    )
+                }
+            }
+
+            // qualified name will never be 'null' for classlike and typealias
+            link(typelike.qualifiedName()!!, typelike.dri)
+            comment?.let { (sourceSet, description) ->
+                createBriefComment(typelike, sourceSet, description)
+            }
+            sinceKotlinTag?.let { (sourceSet, tag) ->
+                createBriefCustomTags(sourceSet, tag)
+            }
+        }
+    }
+
+    // the idea is to have at least some description, so we do:
+    //  1. if all data per source sets are the same - take it
+    //  2. if not, try to take common data
+    //  3. if not, try to take JVM data (as this is most likely to be the best variant)
+    //  4. if not, just take any data
+    private fun <T, K> List<Pair<DokkaSourceSet, T>>.selectBestVariant(selector: (T) -> K): Pair<DokkaSourceSet, T>? {
+        if (isEmpty()) return null
+        val uniqueElements = distinctBy { selector(it.second) }
+        return uniqueElements.singleOrNull()
+            ?: uniqueElements.firstOrNull { it.first.analysisPlatform == Platform.common }
+            ?: uniqueElements.firstOrNull { it.first.analysisPlatform == Platform.jvm }
+            ?: uniqueElements.firstOrNull()
+    }
+
+    private fun Documentable.qualifiedName(): String? {
+        val className = dri.classNames?.takeIf(String::isNotBlank) ?: name
+        val packageName = dri.packageName?.takeIf(String::isNotBlank) ?: return className
+        return "$packageName.${className}"
     }
 
     protected open fun contentForPackage(p: DPackage): ContentGroup {
@@ -289,7 +375,14 @@ public open class DefaultPageCreator(
                 }
             }
             group(styles = setOf(ContentStyle.TabbedContent), extra = mainExtra) {
-                +contentForScope(p, p.dri, p.sourceSets)
+                val (functions, extensionFunctions) = p.functions.partition { it.receiver == null }
+                val (properties, extensionProperties) = p.properties.partition { it.receiver == null }
+                +contentForScope(
+                    s = p.copy(functions = functions, properties = properties),
+                    dri = p.dri,
+                    sourceSets = p.sourceSets,
+                    extensions = extensionFunctions + extensionProperties
+                )
             }
         }
     }
@@ -298,31 +391,22 @@ public open class DefaultPageCreator(
         scopes: List<WithScope>,
         sourceSets: Set<DokkaSourceSet>,
         extensions: List<Documentable> = emptyList()
-    ): ContentGroup {
-        val types = scopes.flatMap { it.classlikes } + scopes.filterIsInstance<DPackage>().flatMap { it.typealiases }
-        return contentForScope(
-            @Suppress("UNCHECKED_CAST")
-            (scopes as List<Documentable>).dri,
-            sourceSets,
-            types,
-            scopes.flatMap { it.functions },
-            scopes.flatMap { it.properties },
-            extensions
-        )
-    }
+    ): ContentGroup = contentForScope(
+        dri = @Suppress("UNCHECKED_CAST") (scopes as List<Documentable>).dri,
+        sourceSets = sourceSets,
+        types = scopes.flatMap { it.classlikes } +
+                scopes.flatMap { (it as? WithTypealiases)?.typealiases.orEmpty() },
+        functions = scopes.flatMap { it.functions },
+        properties = scopes.flatMap { it.properties },
+        extensions = extensions,
+    )
 
     protected open fun contentForScope(
         s: WithScope,
         dri: DRI,
         sourceSets: Set<DokkaSourceSet>,
         extensions: List<Documentable> = emptyList()
-    ): ContentGroup {
-        val types = listOf(
-            s.classlikes,
-            (s as? DPackage)?.typealiases ?: emptyList()
-        ).flatten()
-        return contentForScope(setOf(dri), sourceSets, types, s.functions, s.properties, extensions)
-    }
+    ): ContentGroup = contentForScopes(listOf(s), sourceSets, extensions)
 
     private fun contentForScope(
         dri: Set<DRI>,
@@ -330,40 +414,52 @@ public open class DefaultPageCreator(
         types: List<Documentable>,
         functions: List<DFunction>,
         properties: List<DProperty>,
-        extensions: List<Documentable>
+        extensions: List<Documentable>,
     ) = contentBuilder.contentFor(dri, sourceSets) {
-        divergentBlock(
-            "Types",
-            types,
-            ContentKind.Classlikes
-        )
-        val (extensionProps, extensionFuns) = extensions.splitPropsAndFuns()
-        if (separateInheritedMembers) {
-            val (inheritedFunctions, memberFunctions) = functions.splitInherited()
-            val (inheritedProperties, memberProperties) = properties.splitInherited()
+        typesBlock(types)
 
-            val (inheritedExtensionFunctions, extensionFunctions) = extensionFuns.splitInheritedExtension(dri)
-            val (inheritedExtensionProperties, extensionProperties) = extensionProps.splitInheritedExtension(dri)
-            propertiesBlock(
-                "Properties", memberProperties + extensionProperties
-            )
-            propertiesBlock(
-                "Inherited properties", inheritedProperties + inheritedExtensionProperties
-            )
-            functionsBlock("Functions", memberFunctions + extensionFunctions)
-            functionsBlock(
-                "Inherited functions", inheritedFunctions + inheritedExtensionFunctions
-            )
+        val (extensionProperties, extensionFunctions) = extensions.splitPropsAndFuns()
+
+        // Companion-block scope members (Java statics, enum synthetic, KEEP-0449 companion blocks)
+        // are rendered right after Types and before instance Functions/Properties.
+        val (companionExtensionFunctions, extensionInstanceFunctions) = extensionFunctions.partition { it.isCompanion() }
+        val (companionExtensionProperties, extensionInstanceProperties) = extensionProperties.partition { it.isCompanion() }
+
+        val (companionFunctions, instanceFunctions) = functions.partition { it.isCompanion() }
+        val (companionProperties, instanceProperties) = properties.partition { it.isCompanion() }
+
+        companionPropertiesBlock(companionProperties, companionExtensionProperties)
+        companionFunctionsBlock(companionFunctions, companionExtensionFunctions)
+
+        if (separateInheritedMembers) {
+            val (inheritedFunctions, memberFunctions) = instanceFunctions.splitInherited()
+            val (inheritedProperties, memberProperties) = instanceProperties.splitInherited()
+
+            val (
+                inheritedExtensionFunctions,
+                directExtensionFunctions
+            ) = extensionInstanceFunctions.splitInheritedExtension(dri)
+
+            val (
+                inheritedExtensionProperties,
+                directExtensionProperties
+            ) = extensionInstanceProperties.splitInheritedExtension(dri)
+
+            propertiesBlock("Properties", memberProperties, directExtensionProperties)
+            propertiesBlock("Inherited properties", inheritedProperties, inheritedExtensionProperties)
+
+            functionsBlock("Functions", memberFunctions, directExtensionFunctions)
+            functionsBlock("Inherited functions", inheritedFunctions, inheritedExtensionFunctions)
         } else {
-            propertiesBlock(
-                "Properties", properties + extensionProps
-            )
-            functionsBlock("Functions", functions + extensionFuns)
+            propertiesBlock("Properties", instanceProperties, extensionInstanceProperties)
+            functionsBlock("Functions", instanceFunctions, extensionInstanceFunctions)
         }
     }
 
-    private fun Iterable<DFunction>.sorted() =
-        sortedWith(compareBy({ it.name }, { it.parameters.size }, { it.dri.toString() }))
+    private fun <T> T.isCompanion(): Boolean where T : Documentable, T : WithExtraProperties<T>, T : org.jetbrains.dokka.model.Callable {
+        @OptIn(ExperimentalDokkaApi::class) return extra[IsCompanion] != null
+    }
+
 
     /**
      * @param documentables a list of [DClasslike] and [DEnumEntry] and [DTypeAlias] with the same dri in different sourceSets
@@ -409,6 +505,7 @@ public open class DefaultPageCreator(
                 +contentForScopes(scopes, documentables.sourceSets, extensions)
             }
         }
+
     protected open fun contentForConstructors(
         constructorsToDocumented: List<DFunction>,
         dri: Set<DRI>,
@@ -478,11 +575,10 @@ public open class DefaultPageCreator(
     }
 
 
-
     protected open fun contentForDescription(
         d: Documentable
     ): List<ContentNode> {
-        val sourceSets = d.sourceSets.toSet()
+        val sourceSets = d.sourceSets
         val tags = d.groupedTags
 
         return contentBuilder.contentFor(d) {
@@ -529,7 +625,7 @@ public open class DefaultPageCreator(
         tag: TagWrapper
     ) {
         val language = documentableAnalyzer.getLanguage(documentable, sourceSet)
-        when(language) {
+        when (language) {
             DocumentableLanguage.JAVA -> firstSentenceComment(tag.root)
             DocumentableLanguage.KOTLIN -> firstParagraphComment(tag.root)
             else -> firstParagraphComment(tag.root)
@@ -542,13 +638,13 @@ public open class DefaultPageCreator(
 
     protected open fun contentForMember(d: Documentable): ContentGroup = contentForMembers(listOf(d))
 
-    protected open fun contentForMembers(doumentables: List<Documentable>): ContentGroup =
-        contentBuilder.contentFor(doumentables.dri, doumentables.sourceSets) {
+    protected open fun contentForMembers(documentables: List<Documentable>): ContentGroup =
+        contentBuilder.contentFor(documentables.dri, documentables.sourceSets) {
             group(kind = ContentKind.Cover) {
-                cover(doumentables.first().name.orEmpty())
+                cover(documentables.first().name.orEmpty())
             }
             divergentGroup(ContentDivergentGroup.GroupID("member")) {
-                doumentables.forEach { d ->
+                documentables.forEach { d ->
                     instance(setOf(d.dri), d.sourceSets) {
                         divergent {
                             +buildSignature(d)
@@ -561,128 +657,225 @@ public open class DefaultPageCreator(
             }
         }
 
+    private fun DocumentableContentBuilder.typesBlock(types: List<Documentable>) {
+        if (types.isEmpty()) return
+
+        // This groupBy should probably use LocationProvider
+        val groups = types.groupBy(Documentable::name).entries
+            .sortedWith(compareBy(nullsFirst(canonicalAlphabeticalOrder)) { it.key })
+            .map { (name, elements) ->
+                DivergentElementGroup(
+                    name = name,
+                    kind = ContentKind.Classlikes,
+                    elements = elements
+                )
+            }
+
+        divergentBlock(
+            name = "Types",
+            kind = ContentKind.Classlikes,
+            extra = mainExtra,
+            contentType = BasicTabbedContentType.TYPE,
+            groups = groups
+        )
+    }
+
     private fun DocumentableContentBuilder.functionsBlock(
         name: String,
-        list: Collection<DFunction>
+        declarations: List<DFunction>,
+        extensions: List<DFunction>
     ) {
-        divergentBlock(
-            name,
-            list.sorted(),
-            ContentKind.Functions,
-            extra = mainExtra
+        functionsOrPropertiesBlock(
+            name = name,
+            contentKind = ContentKind.Functions,
+            contentType = when {
+                declarations.isEmpty() -> BasicTabbedContentType.EXTENSION_FUNCTION
+                else -> BasicTabbedContentType.FUNCTION
+            },
+            declarations = declarations,
+            extensions = extensions
+        )
+    }
+
+    private fun DocumentableContentBuilder.companionFunctionsBlock(declarations: List<DFunction>, extensions: List<DFunction>) {
+        functionsOrPropertiesBlock(
+            name = "Companion functions",
+            contentKind = ContentKind.Functions,
+            contentType = when {
+                declarations.isEmpty() -> BasicTabbedContentType.EXTENSION_FUNCTION
+                else -> BasicTabbedContentType.FUNCTION
+            },
+            declarations = declarations,
+            extensions = extensions,
+        )
+    }
+
+    private fun DocumentableContentBuilder.companionPropertiesBlock(declarations: List<DProperty>, extensions: List<DProperty>) {
+        functionsOrPropertiesBlock(
+            name = "Companion properties",
+            contentKind = ContentKind.Properties,
+            contentType = when {
+                declarations.isEmpty() -> BasicTabbedContentType.EXTENSION_PROPERTY
+                else -> BasicTabbedContentType.PROPERTY
+            },
+            declarations = declarations,
+            extensions = extensions,
         )
     }
 
     private fun DocumentableContentBuilder.propertiesBlock(
         name: String,
-        list: Collection<DProperty>
+        declarations: List<DProperty>,
+        extensions: List<DProperty>
     ) {
-        divergentBlock(
-            name,
-            list,
-            ContentKind.Properties,
-            extra = mainExtra
+        functionsOrPropertiesBlock(
+            name = name,
+            contentKind = ContentKind.Properties,
+            contentType = when {
+                declarations.isEmpty() -> BasicTabbedContentType.EXTENSION_PROPERTY
+                else -> BasicTabbedContentType.PROPERTY
+            },
+            declarations = declarations,
+            extensions = extensions
         )
-
-    }
-    private data class NameAndIsExtension(val name:String?, val isExtension: Boolean)
-
-    private fun groupAndSortDivergentCollection(collection: Collection<Documentable>): List<Map.Entry<NameAndIsExtension, List<Documentable>>> {
-        val groupKeyComparator: Comparator<Map.Entry<NameAndIsExtension, List<Documentable>>> =
-            compareBy<Map.Entry<NameAndIsExtension, List<Documentable>>, String?>(
-                nullsFirst(canonicalAlphabeticalOrder)
-            ) { it.key.name }
-                .thenBy { it.key.isExtension }
-
-       return collection
-            .groupBy {
-                NameAndIsExtension(
-                    it.name,
-                    it.isExtension()
-                )
-            } // This groupBy should probably use LocationProvider
-            // This hacks displaying actual typealias signatures along classlike ones
-            .mapValues { if (it.value.any { it is DClasslike }) it.value.filter { it !is DTypeAlias } else it.value }
-            .entries.sortedWith(groupKeyComparator)
     }
 
-    protected open fun DocumentableContentBuilder.divergentBlock(
+    private fun DocumentableContentBuilder.functionsOrPropertiesBlock(
         name: String,
-        collection: Collection<Documentable>,
-        kind: ContentKind,
-        extra: PropertyContainer<ContentNode> = mainExtra
+        contentKind: ContentKind,
+        contentType: BasicTabbedContentType,
+        declarations: List<Documentable>,
+        extensions: List<Documentable>,
     ) {
-        if (collection.any()) {
-            val onlyExtensions = collection.all { it.isExtension() }
-            val groupExtra = when(kind) {
-                ContentKind.Functions -> extra + TabbedContentTypeExtra(if (onlyExtensions) BasicTabbedContentType.EXTENSION_FUNCTION else BasicTabbedContentType.FUNCTION)
-                ContentKind.Properties -> extra + TabbedContentTypeExtra(if (onlyExtensions) BasicTabbedContentType.EXTENSION_PROPERTY else BasicTabbedContentType.PROPERTY)
-                ContentKind.Classlikes -> extra + TabbedContentTypeExtra(BasicTabbedContentType.TYPE)
-                else -> extra
+        if (declarations.isEmpty() && extensions.isEmpty()) return
+
+        // This groupBy should probably use LocationProvider
+        val grouped = declarations.groupBy {
+            NameAndIsExtension(it.name, isExtension = false)
+        } + extensions.groupBy {
+            NameAndIsExtension(it.name, isExtension = true)
+        }
+
+        val groups = grouped.entries
+            .sortedWith(compareBy(NameAndIsExtension.comparator) { it.key })
+            .map { (nameAndIsExtension, elements) ->
+                DivergentElementGroup(
+                    name = nameAndIsExtension.name,
+                    kind = when {
+                        nameAndIsExtension.isExtension -> ContentKind.Extensions
+                        else -> contentKind
+                    },
+                    elements = elements
+                )
             }
 
-            group(extra = groupExtra) {
-                // be careful: groupExtra will be applied for children by default
-                header(2, name, kind = kind, extra = extra) { }
-                val isFunctions = collection.any { it is DFunction }
-                table(kind, extra = extra, styles = emptySet()) {
-                    header {
-                        group { text("Name") }
-                        group { text("Summary") }
+        divergentBlock(
+            name = name,
+            kind = contentKind,
+            extra = mainExtra,
+            contentType = contentType,
+            groups = groups,
+        )
+    }
+
+    private data class NameAndIsExtension(val name: String?, val isExtension: Boolean) {
+        companion object {
+            val comparator = compareBy(
+                comparator = nullsFirst(canonicalAlphabeticalOrder),
+                selector = NameAndIsExtension::name
+            ).thenBy(NameAndIsExtension::isExtension)
+        }
+    }
+
+    private class DivergentElementGroup(
+        val name: String?,
+        val kind: ContentKind,
+        val elements: List<Documentable>
+    )
+
+    private fun DocumentableContentBuilder.divergentBlock(
+        name: String,
+        kind: ContentKind,
+        extra: PropertyContainer<ContentNode>,
+        contentType: BasicTabbedContentType,
+        groups: List<DivergentElementGroup>,
+    ) {
+        if (groups.isEmpty()) return
+
+        // be careful: extra here will be applied for children by default
+        group(extra = extra + TabbedContentTypeExtra(contentType)) {
+            header(2, name, kind = kind, extra = extra, styles = setOf(ContentStyle.TableHeader)) { }
+            table(kind, extra = extra, styles = emptySet()) {
+                header {
+                    group { text("Name") }
+                    group { text("Summary") }
+                }
+                groups.forEach { group ->
+                    val elementName = group.name
+                    val rowKind = group.kind
+                    val sortedElements = sortDivergentElementsDeterministically(group.elements)
+
+                    // This override here is needed to be able to split members and extensions into separate tabs in HTML renderer.
+                    // The idea is that `contentType` is set to the `tab group` itself to `FUNCTION` or `PROPERTY` (above in the code),
+                    // and then for `extensions` we override it - in this case we are able to create 2 tabs in HTML renderer:
+                    // - `Members` - which show ONLY member functions/properties
+                    // - `Members & Extensions` - which show BOTH member functions/properties and extensions for this classlike
+                    val rowContentTypeOverride = when (rowKind) {
+                        ContentKind.Extensions -> when (contentType) {
+                            BasicTabbedContentType.FUNCTION -> BasicTabbedContentType.EXTENSION_FUNCTION
+                            BasicTabbedContentType.PROPERTY -> BasicTabbedContentType.EXTENSION_PROPERTY
+                            else -> null
+                        }
+
+                        else -> null
                     }
-                        groupAndSortDivergentCollection(collection)
-                        .forEach { (elementNameAndIsExtension, elements) -> // This groupBy should probably use LocationProvider
-                            val elementName = elementNameAndIsExtension.name
-                            val isExtension = elementNameAndIsExtension.isExtension
-                            val rowExtra =
-                                if (isExtension) extra + TabbedContentTypeExtra(if(isFunctions) BasicTabbedContentType.EXTENSION_FUNCTION else BasicTabbedContentType.EXTENSION_PROPERTY) else extra
-                            val rowKind = if (isExtension) ContentKind.Extensions else kind
-                            val sortedElements = sortDivergentElementsDeterministically(elements)
-                            row(
-                                dri = sortedElements.map { it.dri }.toSet(),
-                                sourceSets = sortedElements.flatMap { it.sourceSets }.toSet(),
-                                kind = rowKind,
-                                styles = emptySet(),
-                                extra = elementName?.let { name -> rowExtra + SymbolAnchorHint(name, kind) } ?: rowExtra
-                            ) {
-                                link(
-                                    text = elementName.orEmpty(),
-                                    address = sortedElements.first().dri,
-                                    kind = rowKind,
-                                    styles = setOf(ContentStyle.RowTitle),
-                                    sourceSets = sortedElements.sourceSets.toSet(),
-                                    extra = extra
-                                )
-                                divergentGroup(
-                                    ContentDivergentGroup.GroupID(name),
-                                    sortedElements.map { it.dri }.toSet(),
-                                    kind = rowKind,
-                                    extra = extra
+
+                    row(
+                        dri = sortedElements.map { it.dri }.toSet(),
+                        sourceSets = sortedElements.flatMap { it.sourceSets }.toSet(),
+                        kind = rowKind,
+                        styles = emptySet(),
+                        extra = extra.addAll(
+                            listOfNotNull(
+                                rowContentTypeOverride?.let(::TabbedContentTypeExtra),
+                                elementName?.let { name -> SymbolAnchorHint(name, kind) }
+                            )
+                        )
+                    ) {
+                        link(
+                            text = elementName.orEmpty(),
+                            address = sortedElements.first().dri,
+                            kind = rowKind,
+                            styles = setOf(ContentStyle.RowTitle),
+                            sourceSets = sortedElements.sourceSets.toSet(),
+                            extra = extra
+                        )
+                        divergentGroup(
+                            ContentDivergentGroup.GroupID(name),
+                            sortedElements.map { it.dri }.toSet(),
+                            kind = rowKind,
+                            extra = extra
+                        ) {
+                            sortedElements.map { element ->
+                                instance(
+                                    setOf(element.dri),
+                                    element.sourceSets.toSet()
                                 ) {
-                                    sortedElements.map { element ->
-                                        instance(
-                                            setOf(element.dri),
-                                            element.sourceSets.toSet(),
-                                            extra = PropertyContainer.withAll(
-                                                SymbolAnchorHint(element.name ?: "", rowKind)
-                                            )
-                                        ) {
-                                            divergent(extra = PropertyContainer.empty()) {
-                                                group {
-                                                    +buildSignature(element)
-                                                }
-                                            }
-                                            after(
-                                                extra = PropertyContainer.empty()
-                                            ) {
-                                                contentForBrief(element)
-                                                contentForCustomTagsBrief(element)
-                                            }
+                                    divergent(extra = PropertyContainer.empty()) {
+                                        group {
+                                            +buildSignature(element)
                                         }
+                                    }
+                                    after(
+                                        extra = PropertyContainer.empty()
+                                    ) {
+                                        contentForBrief(element)
+                                        contentForCustomTagsBrief(element)
                                     }
                                 }
                             }
                         }
+                    }
                 }
             }
         }
@@ -715,17 +908,30 @@ public open class DefaultPageCreator(
         documentable.sourceSets.forEach { sourceSet ->
             customTags.forEach { (_, sourceSetTag) ->
                 sourceSetTag[sourceSet]?.let { tag ->
-                    customTagContentProviders.filter { it.isApplicable(tag) }.forEach { provider ->
-                        with(provider) {
-                            contentForBrief(sourceSet, tag)
-                        }
-                    }
+                    createBriefCustomTags(sourceSet, tag)
                 }
             }
         }
     }
 
+    private fun DocumentableContentBuilder.createBriefCustomTags(
+        sourceSet: DokkaSourceSet,
+        customTag: CustomTagWrapper
+    ) {
+        customTagContentProviders.filter { it.isApplicable(customTag) }.forEach { provider ->
+            with(provider) {
+                contentForBrief(sourceSet, customTag)
+            }
+        }
+    }
+
     protected open fun TagWrapper.toHeaderString(): String = this.javaClass.toGenericString().split('.').last()
+
+    private fun DModule.needAllTypesPage(): Boolean {
+        return DokkaBaseInternalConfiguration.allTypesPageEnabled && packages.any {
+            it.classlikes.isNotEmpty() || it.typealiases.isNotEmpty()
+        }
+    }
 }
 
 internal val List<Documentable>.sourceSets: Set<DokkaSourceSet>

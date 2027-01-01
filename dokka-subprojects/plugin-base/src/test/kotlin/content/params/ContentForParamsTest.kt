@@ -1,5 +1,5 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 package content.params
@@ -266,6 +266,7 @@ class ContentForParamsTest : BaseAbstractTest() {
             | * {@link java.util.HashMap#containsKey(java.lang.Object) FragmentManager#setFragmentResultListener(String, LifecycleOwner,
             | * FragmentResultListener)}.
             | */
+            | @Deprecated
             | public class DocGenProcessor {
             |    public String setTargetFragment(){
             |            return "";
@@ -284,23 +285,29 @@ class ContentForParamsTest : BaseAbstractTest() {
                                 skipAllNotMatching() //Signature
                             }
                             group {
+                                header(3) {
+                                    +"Deprecated"
+                                }
+                                group {
+                                    group {
+                                        group {
+                                            +"Instead of using a target fragment to pass results, the fragment requesting a result should use "
+                                            link { +"FragmentManager#setFragmentResult(String, Bundle)" }
+                                            +" to deliver results to "
+                                            link { +"FragmentResultListener" }
+                                            +" instances registered by other fragments via "
+                                            link { +"FragmentManager#setFragmentResultListener(String, LifecycleOwner, FragmentResultListener)" }
+                                            +"."
+                                        }
+                                    }
+                                }
+                            }
+                            group {
                                 comment {
                                     +"Return the target fragment set by "
                                     link { +"setTargetFragment" }
                                     +" or "
                                     link { +"setTargetFragment" }
-                                    +"."
-                                }
-                            }
-                            group {
-                                header(4) { +"Deprecated" }
-                                comment {
-                                    +"Instead of using a target fragment to pass results, the fragment requesting a result should use "
-                                    link { +"FragmentManager#setFragmentResult(String, Bundle)" }
-                                    +" to deliver results to "
-                                    link { +"FragmentResultListener" }
-                                    +" instances registered by other fragments via "
-                                    link { +"FragmentManager#setFragmentResultListener(String, LifecycleOwner, FragmentResultListener)" }
                                     +"."
                                 }
                             }
@@ -323,6 +330,7 @@ class ContentForParamsTest : BaseAbstractTest() {
             | * <a href="https://developer.android.com/guide/navigation/navigation-swipe-view ">
             | *    TabLayout and ViewPager</a> instead.
             | */
+            | @Deprecated
             | public class DocGenProcessor { }
             """.trimIndent(), testConfiguration
         ) {
@@ -337,11 +345,17 @@ class ContentForParamsTest : BaseAbstractTest() {
                                 skipAllNotMatching() //Signature
                             }
                             group {
-                                header(4) { +"Deprecated" }
-                                comment {
-                                    +"Use "
-                                    link { +"TabLayout and ViewPager" }
-                                    +" instead."
+                                header(3) {
+                                    +"Deprecated"
+                                }
+                                group {
+                                    group {
+                                        group {
+                                            +"Use "
+                                            link { +"TabLayout and ViewPager" }
+                                            +" instead."
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -372,6 +386,7 @@ class ContentForParamsTest : BaseAbstractTest() {
             | * {@link java.util.HashMap } to automatically retain the Fragment's
             | * non configuration state.
             | */
+            | @Deprecated
             | public class DocGenProcessor { }
             """.trimIndent(), testConfiguration
         ) {
@@ -386,6 +401,22 @@ class ContentForParamsTest : BaseAbstractTest() {
                                 skipAllNotMatching() //Signature
                             }
                             group {
+                                header(3) {
+                                    +"Deprecated"
+                                }
+                                group {
+                                    group {
+                                        group {
+                                            +"Have your "
+                                            link { +"FragmentHostCallback" }
+                                            +" implement "
+                                            link { +"java.util.HashMap" }
+                                            +" to automatically retain the Fragment's non configuration state."
+                                        }
+                                    }
+                                }
+                            }
+                            group {
                                 comment {
                                     group {
                                         +"FragmentManagerNonConfig stores the retained instance fragments across activity recreation events. "
@@ -397,16 +428,6 @@ class ContentForParamsTest : BaseAbstractTest() {
                                         link { +"FragmentController#restoreAllState(Parcelable, FragmentManagerNonConfig)" }
                                         +"."
                                     }
-                                }
-                            }
-                            group {
-                                header(4) { +"Deprecated" }
-                                comment {
-                                    +"Have your "
-                                    link { +"FragmentHostCallback" }
-                                    +" implement "
-                                    link { +"java.util.HashMap" }
-                                    +" to automatically retain the Fragment's non configuration state."
                                 }
                             }
                         }
@@ -457,13 +478,13 @@ class ContentForParamsTest : BaseAbstractTest() {
                                 table {
                                     group {
                                         group {
-                                            link { +"IllegalStateException" }
+                                            link { +"java.lang.IllegalStateException" }
                                         }
                                         comment { +"if the Dialog has not yet been created (before onCreateDialog) or has been destroyed (after onDestroyView)." }
                                     }
                                     group {
                                         group {
-                                            link { +"RuntimeException" }
+                                            link { +"java.lang.RuntimeException" }
                                         }
                                         comment {
                                             +"when "
@@ -480,7 +501,6 @@ class ContentForParamsTest : BaseAbstractTest() {
         }
     }
 
-    @OnlyDescriptors("Fixed in 1.9.20 (IMPORT STAR)")
     @Test
     fun `multiline kotlin throws with comment`() {
         testInline(
@@ -521,7 +541,7 @@ class ContentForParamsTest : BaseAbstractTest() {
                                                         (this as ContentDRILink).address.toString()
                                                     )
                                                 }
-                                                +"IllegalStateException"
+                                                +"java.lang.IllegalStateException"
                                             }
                                         }
                                         comment { +"if the Dialog has not yet been created (before onCreateDialog) or has been destroyed (after onDestroyView)." }
@@ -647,7 +667,7 @@ class ContentForParamsTest : BaseAbstractTest() {
                                                         (this as ContentDRILink).address.toString()
                                                     )
                                                 }
-                                                +"IllegalStateException"
+                                                +"java.lang.IllegalStateException"
                                             }
                                         }
                                         comment { +"if the Dialog has not yet been created (before onCreateDialog) or has been destroyed (after onDestroyView)." }
@@ -661,7 +681,7 @@ class ContentForParamsTest : BaseAbstractTest() {
                                                         (this as ContentDRILink).address.toString()
                                                     )
                                                 }
-                                                +"RuntimeException"
+                                                +"java.lang.RuntimeException"
                                             }
                                         }
                                         comment {
@@ -679,7 +699,6 @@ class ContentForParamsTest : BaseAbstractTest() {
             }
         }
     }
-
 
 
     @Test
@@ -1091,7 +1110,6 @@ class ContentForParamsTest : BaseAbstractTest() {
         ) {
             pagesTransformationStage = { module ->
                 val page = module.findTestType("test", "Foo")
-                println(page.content)
                 page.content.assertNode {
                     group {
                         header(1) { +"Foo" }
@@ -1519,6 +1537,429 @@ class ContentForParamsTest : BaseAbstractTest() {
                 val (first, second) = forJvm.map { it.paramsDescription() }
                 assertEquals("comment to first param", first)
                 assertEquals("comment to second param", second)
+            }
+        }
+    }
+
+    @Test
+    fun `context parameter in param tag of a function`() {
+        testInline(
+            """
+            |/src/main/kotlin/test/source.kt
+            |package test
+            | /**
+            |  * @param scope context parameter
+            |  * @param arg parameter
+            |  */
+            |context(scope: String)
+            |fun foo(arg: Int) {}
+        """.trimIndent(), testConfiguration
+        ) {
+            pagesTransformationStage = { module ->
+                val page = module.findTestType("test", "foo")
+                page.content.assertNode {
+                    group {
+                        header(1) { +"foo" }
+                    }
+
+                    divergentGroup {
+                        divergentInstance {
+                            group2 {
+                                +"context("
+                                group2 {
+                                    +"scope: "
+                                    groupedLink { +"String" }
+                                }
+                                +")"
+                                br()
+                                +"fun "
+                                link { +"foo" }
+                                +"("
+                                group2 {
+                                    +"arg: "
+                                    groupedLink { +"Int" }
+                                }
+                                +")"
+                            }
+
+                            group {
+                                header(4) { +"Context Parameters" }
+                                table {
+                                    group {
+                                        +"scope"
+                                        group2 { +"context parameter" }
+                                    }
+                                }
+                                header(4) { +"Parameters" }
+                                table {
+                                    group {
+                                        +"arg"
+                                        group2 { +"parameter" }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `context parameter in param tag with brackets of a function`() {
+        testInline(
+            """
+            |/src/main/kotlin/test/source.kt
+            |package test
+            | /**
+            |  * @param[scope] context parameter
+            |  * @param[arg] parameter
+            |  */
+            |context(scope: String)
+            |fun foo(arg: Int) {}
+        """.trimIndent(), testConfiguration
+        ) {
+            pagesTransformationStage = { module ->
+                val page = module.findTestType("test", "foo")
+                page.content.assertNode {
+                    group {
+                        header(1) { +"foo" }
+                    }
+
+                    divergentGroup {
+                        divergentInstance {
+                            group2 {
+                                +"context("
+                                group2 {
+                                    +"scope: "
+                                    groupedLink { +"String" }
+                                }
+                                +")"
+                                br()
+                                +"fun "
+                                link { +"foo" }
+                                +"("
+                                group2 {
+                                    +"arg: "
+                                    groupedLink { +"Int" }
+                                }
+                                +")"
+                            }
+
+                            group {
+                                header(4) { +"Context Parameters" }
+                                table {
+                                    group {
+                                        +"scope"
+                                        group2 { +"context parameter" }
+                                    }
+                                }
+                                header(4) { +"Parameters" }
+                                table {
+                                    group {
+                                        +"arg"
+                                        group2 { +"parameter" }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `context parameter in param tag of a property`() {
+        testInline(
+            """
+            |/src/main/kotlin/test/source.kt
+            |package test
+            | /**
+            |  * @param scope context parameter
+            |  */
+            |context(scope: String)
+            |val foo: String = ""
+        """.trimIndent(), testConfiguration
+        ) {
+            pagesTransformationStage = { module ->
+                val page = module.findTestType("test", "foo")
+                page.content.assertNode {
+                    group {
+                        header(1) { +"foo" }
+                    }
+
+                    divergentGroup {
+                        divergentInstance {
+                            group2 {
+                                +"context("
+                                group2 {
+                                    +"scope: "
+                                    groupedLink { +"String" }
+                                }
+                                +")"
+                                br()
+                                +"val "
+                                link { +"foo" }
+                                +": "
+                                groupedLink { +"String" }
+                            }
+
+                            group {
+                                header(4) { +"Context Parameters" }
+                                table {
+                                    group {
+                                        +"scope"
+                                        group2 { +"context parameter" }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `context parameter in param tag with brackets of a property`() {
+        testInline(
+            """
+            |/src/main/kotlin/test/source.kt
+            |package test
+            | /**
+            |  * @param[scope] context parameter
+            |  */
+            |context(scope: String)
+            |val foo: String = ""
+        """.trimIndent(), testConfiguration
+        ) {
+            pagesTransformationStage = { module ->
+                val page = module.findTestType("test", "foo")
+                page.content.assertNode {
+                    group {
+                        header(1) { +"foo" }
+                    }
+
+                    divergentGroup {
+                        divergentInstance {
+                            group2 {
+                                +"context("
+                                group2 {
+                                    +"scope: "
+                                    groupedLink { +"String" }
+                                }
+                                +")"
+                                br()
+                                +"val "
+                                link { +"foo" }
+                                +": "
+                                groupedLink { +"String" }
+                            }
+
+                            group {
+                                header(4) { +"Context Parameters" }
+                                table {
+                                    group {
+                                        +"scope"
+                                        group2 { +"context parameter" }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `type parameter in param tag`() {
+        testInline(
+            """
+            |/src/main/kotlin/test/source.kt
+            |package test
+            | /**
+            |  * @param T type parameter
+            |  * @param arg parameter
+            |  */
+            |fun <T> foo(arg: Int) {}
+        """.trimIndent(), testConfiguration
+        ) {
+            pagesTransformationStage = { module ->
+                val page = module.findTestType("test", "foo")
+                page.content.assertNode {
+                    group {
+                        header(1) { +"foo" }
+                    }
+
+                    divergentGroup {
+                        divergentInstance {
+                            group2 {
+                                +"fun <"
+                                group3 { link { +"T" } }
+                                +"> "
+                                link { +"foo" }
+                                +"("
+                                group2 {
+                                    +"arg: "
+                                    groupedLink { +"Int" }
+                                }
+                                +")"
+                            }
+
+                            group {
+                                header(4) { +"Parameters" }
+                                table {
+                                    group {
+                                        +"arg"
+                                        group2 { +"parameter" }
+                                    }
+                                }
+                                header(4) { +"Type Parameters" }
+                                table {
+                                    group {
+                                        +"T"
+                                        group2 { +"type parameter" }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `type parameter in param tag with brackets`() {
+        testInline(
+            """
+            |/src/main/kotlin/test/source.kt
+            |package test
+            | /**
+            |  * @param[T] type parameter
+            |  * @param[arg] parameter
+            |  */
+            |fun <T> foo(arg: Int) {}
+        """.trimIndent(), testConfiguration
+        ) {
+            pagesTransformationStage = { module ->
+                val page = module.findTestType("test", "foo")
+                page.content.assertNode {
+                    group {
+                        header(1) { +"foo" }
+                    }
+
+                    divergentGroup {
+                        divergentInstance {
+                            group2 {
+                                +"fun <"
+                                group3 { link { +"T" } }
+                                +"> "
+                                link { +"foo" }
+                                +"("
+                                group2 {
+                                    +"arg: "
+                                    groupedLink { +"Int" }
+                                }
+                                +")"
+                            }
+
+                            group {
+                                header(4) { +"Parameters" }
+                                table {
+                                    group {
+                                        +"arg"
+                                        group2 { +"parameter" }
+                                    }
+                                }
+                                header(4) { +"Type Parameters" }
+                                table {
+                                    group {
+                                        +"T"
+                                        group2 { +"type parameter" }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+
+    @Test
+    fun `context parameter and type parameter in param tag`() {
+        testInline(
+            """
+            |/src/main/kotlin/test/source.kt
+            |package test
+            | /**
+            |  * @param scope context parameter
+            |  * @param arg parameter
+            |  * @param T type parameter
+            |  */
+            |context(scope: String)
+            |fun <T> foo(arg: Int) {}
+        """.trimIndent(), testConfiguration
+        ) {
+            pagesTransformationStage = { module ->
+                val page = module.findTestType("test", "foo")
+                page.content.assertNode {
+                    group {
+                        header(1) { +"foo" }
+                    }
+
+                    divergentGroup {
+                        divergentInstance {
+                            group2 {
+                                +"context("
+                                group2 {
+                                    +"scope: "
+                                    groupedLink { +"String" }
+                                }
+                                +")"
+                                br()
+                                +"fun <"
+                                group3 { link { +"T" } }
+                                +"> "
+                                link { +"foo" }
+                                +"("
+                                group2 {
+                                    +"arg: "
+                                    groupedLink { +"Int" }
+                                }
+                                +")"
+                            }
+
+                            group {
+                                header(4) { +"Context Parameters" }
+                                table {
+                                    group {
+                                        +"scope"
+                                        group2 { +"context parameter" }
+                                    }
+                                }
+                                header(4) { +"Parameters" }
+                                table {
+                                    group {
+                                        +"arg"
+                                        group2 { +"parameter" }
+                                    }
+                                }
+                                header(4) { +"Type Parameters" }
+                                table {
+                                    group {
+                                        +"T"
+                                        group2 { +"type parameter" }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
     }

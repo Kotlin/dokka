@@ -1,5 +1,5 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 package org.jetbrains.dokka.javadoc
@@ -39,6 +39,32 @@ internal class JavadocClasslikeTemplateMapTest : AbstractJavadocTemplateMapTest(
             assertEquals("<p>Documentation for TestClass</p>", map["classlikeDocumentation"])
             assertEquals("Documentation for TestClass", map["subtitle"])
             assertEquals("public final class <a href=TestClass.html>TestClass</a>", map.signatureWithModifiers())
+        }
+    }
+
+    @Test
+    fun `single class should not render Kotlin sample`() {
+        dualTestTemplateMapInline(
+            kotlin =
+            """
+            /src/source0.kt
+            /**
+             * some doc
+             * @sample [sample]
+             */
+            class Test {
+            }
+            
+            fun sample(){
+                val a = 0
+            }
+            """
+        ) {
+            assertEquals(0, context.logger.errorsCount)
+            assertEquals(0, context.logger.warningsCount)
+            val map = allPagesOfType<JavadocClasslikePageNode>().first{ it.name == "Test" }.templateMap
+            assertEquals("Test", map["name"])
+            assertEquals("<p>some doc</p>", map["classlikeDocumentation"])
         }
     }
 
@@ -441,6 +467,61 @@ internal class JavadocClasslikeTemplateMapTest : AbstractJavadocTemplateMapTest(
             assertEquals("<p>Testing @author @since class tags</p>", map["classlikeDocumentation"])
             assertEquals(listOf("<p>Test Author</p>", "<p>Test Author2</p>", "<p>Test Author3</p>"), map["authorTagContent"])
             assertEquals(listOf("<p>1.2</p>", "<p>08 april 2023</p>"), map["sinceTagContent"])
+        }
+    }
+
+    @Test
+    fun `@throws method tags`() {
+        dualTestTemplateMapInline(
+            kotlin =
+            """
+            /src/source0.kt
+            package com.test.package0
+            class TestClass {
+                /**
+                 * Testing @throws method tag
+                 * @throws IllegalArgumentException if the parameter is negative
+                 * @throws java.lang.IllegalStateException if the object is closed
+                 */
+                fun testFunction(testParam: Int): String {
+                    return ""
+                }
+            }
+            """,
+            java =
+            """
+            /src/com/test/package0/TestClass.java
+            package com.test.package0;
+            public final class TestClass {
+                /**
+                 * Testing @throws method tag
+                 * @throws IllegalArgumentException if the parameter is negative
+                 * @throws java.lang.IllegalStateException if the object is closed
+                 */
+                public final String testFunction(int testParam) {
+                    return "";
+                }
+            }
+            """
+        ) {
+            val map = singlePageOfType<JavadocClasslikePageNode>().templateMap
+            assertEquals("TestClass", map["name"])
+
+            val methods = assertIsInstance<Map<String, Any?>>(map["methods"])
+            val testFunction = assertIsInstance<List<Map<String, Any?>>>(methods["own"]).single()
+            assertEquals("Testing @throws method tag", testFunction["brief"])
+
+            val throwsTags = assertIsInstance<List<Map<String, Any?>>>(testFunction["throwsTags"])
+            assertEquals(2, throwsTags.size)
+
+            val (first, second) = throwsTags
+            kotlin.test.assertTrue(first["name"].toString().endsWith("IllegalArgumentException"))
+            kotlin.test.assertTrue(first["type"].toString().contains("IllegalArgumentException"))
+            assertEquals("if the parameter is negative", first["description"])
+
+            kotlin.test.assertTrue(second["name"].toString().endsWith("IllegalStateException"))
+            kotlin.test.assertTrue(second["type"].toString().contains("IllegalStateException"))
+            assertEquals("if the object is closed", second["description"])
         }
     }
 

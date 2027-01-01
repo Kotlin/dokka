@@ -1,5 +1,5 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 package locationProvider
@@ -19,7 +19,7 @@ import kotlin.test.assertEquals
 class DefaultExternalLocationProviderTest : BaseAbstractTest() {
     private val testDataDir =
         getTestDataDir("locationProvider").toAbsolutePath().toString().removePrefix("/").let { "/$it" }
-    private val kotlinLang = "https://kotlinlang.org/api/latest/jvm/stdlib"
+    private val kotlinLang = "https://kotlinlang.org/api/core"
     private val packageListURL = URL("file://$testDataDir/stdlib-package-list")
     private val configuration = dokkaConfiguration {
         sourceSets {
@@ -32,7 +32,7 @@ class DefaultExternalLocationProviderTest : BaseAbstractTest() {
 
     private fun getTestLocationProvider(context: DokkaContext? = null): DefaultExternalLocationProvider {
         val dokkaContext = context ?: DokkaContext.create(configuration, logger, emptyList())
-        val packageList = PackageList.load(packageListURL, 8, true)!!
+        val packageList = PackageList.loadWithoutCache(packageListURL, 8, true)!!
         val externalDocumentation =
             ExternalDocumentation(URL(kotlinLang), packageList)
         return DefaultExternalLocationProvider(externalDocumentation, ".html", dokkaContext)
@@ -63,6 +63,35 @@ class DefaultExternalLocationProviderTest : BaseAbstractTest() {
         )
 
         assertEquals("$kotlinLang/kotlin-stdlib/[JS root]/long-array.html", locationProvider.resolve(dri))
+    }
+
+    // KT-89467
+    @Test
+    fun `package level function link`() {
+        val locationProvider = getTestLocationProvider()
+        val dri = DRI(
+            "kotlin.coroutines",
+            null,
+            Callable("suspendCoroutine", null, emptyList())
+        )
+
+        assertEquals("$kotlinLang/kotlin.coroutines/suspend-coroutine.html", locationProvider.resolve(dri))
+    }
+
+    @Test
+    fun `package level property link`() {
+        val locationProvider = getTestLocationProvider()
+        val dri = DRI(
+            "kotlin.coroutines",
+            null,
+            Callable(
+                name = "coroutineContext",
+                params = emptyList(),
+                isProperty = true
+            )
+        )
+
+        assertEquals("$kotlinLang/kotlin.coroutines/coroutine-context.html", locationProvider.resolve(dri))
     }
 
     @Test

@@ -1,96 +1,107 @@
-diff --git a/build.gradle b/build.gradle
-index e7d405e12..236310823 100644
---- a/build.gradle
-+++ b/build.gradle
-@@ -59,8 +59,9 @@ buildscript {
+diff --git a/build.gradle.kts b/build.gradle.kts
+index b6ea33000..0c644c14e 100644
+--- a/build.gradle.kts
++++ b/build.gradle.kts
+@@ -10,6 +10,7 @@ buildscript {
      }
- 
-     dependencies {
-+        def dokkaVersion = System.getenv('DOKKA_VERSION')
-         classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:$kotlin_version"
--        classpath "org.jetbrains.dokka:dokka-gradle-plugin:$dokka_version"
-+        classpath "org.jetbrains.dokka:dokka-gradle-plugin:$dokkaVersion"
-         classpath "org.jetbrains.kotlinx:atomicfu-gradle-plugin:$atomicfu_version"
-         classpath "org.jetbrains.kotlinx:kotlinx-knit:$knit_version"
-         classpath "com.github.node-gradle:gradle-node-plugin:$gradle_node_version"
-@@ -107,6 +108,9 @@ allprojects {
-             mavenLocal()
-         }
-     }
-+    repositories {
-+        mavenLocal()
-+    }
- 
-     ext.unpublished = unpublished
- 
-@@ -142,6 +146,7 @@ allprojects {
-         google()
+
+     repositories {
++        /* %{DOKKA_IT_MAVEN_REPO}% */
          mavenCentral()
-         CommunityProjectsBuild.addDevRepositoryIfEnabled(delegate, project)
-+        mavenLocal()
-     }
- }
- 
+         maven(url = "https://plugins.gradle.org/m2/")
+         addDevRepositoryIfEnabled(this, project)
+@@ -21,8 +22,10 @@ buildscript {
+         // The corresponding issue in kotlinx-atomicfu: https://github.com/Kotlin/kotlinx-atomicfu/issues/384
+         classpath("org.jetbrains.kotlinx:atomicfu-gradle-plugin:${version("atomicfu")}")
+         classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:${version("kotlin")}")
+-        classpath("org.jetbrains.dokka:dokka-gradle-plugin:${version("dokka")}")
+-        classpath("org.jetbrains.kotlinx:kotlinx-knit:${version("knit")}")
++        classpath("org.jetbrains.dokka:dokka-gradle-plugin:${providers.gradleProperty("dokka_it_dokka_version").get()}")
++        classpath("org.jetbrains.kotlinx:kotlinx-knit:${version("knit")}") {
++            exclude("org.jetbrains.kotlinx", "dokka-pathsaver-plugin")
++        }
+         classpath("ru.vyarus:gradle-animalsniffer-plugin:${version("animalsniffer")}") // Android API check
+         classpath("org.jetbrains.kotlin:atomicfu:${version("kotlin")}")
+         classpath("org.jetbrains.kotlinx:kover-gradle-plugin:${version("kover")}")
+@@ -67,6 +70,7 @@ apply(plugin = "kover-conventions")
+ // Configure repositories
+ allprojects {
+     repositories {
++        /* %{DOKKA_IT_MAVEN_REPO}% */
+         /*
+          * google should be first in the repository list because some of the play services
+          * transitive dependencies was removed from jcenter, thus breaking gradle dependency resolution
 diff --git a/buildSrc/build.gradle.kts b/buildSrc/build.gradle.kts
-index ae54ad0f6..786cff366 100644
+index ef767acf3..c5c7a80bc 100644
 --- a/buildSrc/build.gradle.kts
 +++ b/buildSrc/build.gradle.kts
-@@ -25,6 +25,7 @@ repositories {
-     if (buildSnapshotTrain) {
-         mavenLocal()
-     }
-+    mavenLocal()
- }
- 
- val gradleProperties = Properties().apply {
-@@ -49,12 +50,12 @@ dependencies {
+@@ -9,6 +9,7 @@ val buildSnapshotTrain = properties["build_snapshot_train"]?.toString()?.toBoole
+ val kotlinDevUrl = project.providers.gradleProperty("kotlin_repo_url").orNull
+
+ repositories {
++    /* %{DOKKA_IT_MAVEN_REPO}% */
+     mavenCentral()
+     if (cacheRedirectorEnabled) {
+         maven("https://cache-redirector.jetbrains.com/plugins.gradle.org/m2")
+@@ -51,12 +52,12 @@ dependencies {
       * our version of Gradle bundles Kotlin 1.4.x and can read metadata only up to 1.5.x,
       * thus we're excluding stdlib compiled with 1.6.0 from dependencies.
       */
 -    implementation("org.jetbrains.dokka:dokka-gradle-plugin:${version("dokka")}") {
-+    implementation("org.jetbrains.dokka:dokka-gradle-plugin:${System.getenv("DOKKA_VERSION")}") {
++    implementation("org.jetbrains.dokka:dokka-gradle-plugin:${providers.gradleProperty("dokka_it_dokka_version").get()}") {
          exclude(group = "org.jetbrains.kotlin", module = "kotlin-stdlib-jdk8")
          exclude(group = "org.jetbrains.kotlin", module = "kotlin-stdlib-jdk7")
          exclude(group = "org.jetbrains.kotlin", module = "kotlin-stdlib")
      }
 -    implementation("org.jetbrains.dokka:dokka-core:${version("dokka")}") {
-+    implementation("org.jetbrains.dokka:dokka-core:${System.getenv("DOKKA_VERSION")}") {
++    implementation("org.jetbrains.dokka:dokka-core:${providers.gradleProperty("dokka_it_dokka_version").get()}") {
          exclude(group = "org.jetbrains.kotlin", module = "kotlin-stdlib-jdk8")
          exclude(group = "org.jetbrains.kotlin", module = "kotlin-stdlib-jdk7")
          exclude(group = "org.jetbrains.kotlin", module = "kotlin-stdlib")
-diff --git a/buildSrc/settings.gradle.kts b/buildSrc/settings.gradle.kts
-index c2e859f65..43dc4f749 100644
---- a/buildSrc/settings.gradle.kts
-+++ b/buildSrc/settings.gradle.kts
-@@ -14,5 +14,6 @@ pluginManagement {
-         if (build_snapshot_train?.toBoolean() == true) {
-             mavenLocal()
-         }
-+        mavenLocal()
+@@ -69,6 +70,8 @@ dependencies {
+         exclude(group = "org.jetbrains.kotlin", module = "kotlin-stdlib")
      }
+     implementation("org.jetbrains.kotlinx:kotlinx-benchmark-plugin:${version("benchmarks")}")
+-    implementation("org.jetbrains.kotlinx:kotlinx-knit:${version("knit")}")
++    implementation("org.jetbrains.kotlinx:kotlinx-knit:${version("knit")}") {
++        exclude("org.jetbrains.kotlinx", "dokka-pathsaver-plugin")
++    }
+     implementation("org.jetbrains.kotlinx:atomicfu-gradle-plugin:${version("atomicfu")}")
  }
+diff --git a/buildSrc/src/main/kotlin/dokka-conventions.gradle.kts b/buildSrc/src/main/kotlin/dokka-conventions.gradle.kts
+index d669d4b37..10c177bc8 100644
+--- a/buildSrc/src/main/kotlin/dokka-conventions.gradle.kts
++++ b/buildSrc/src/main/kotlin/dokka-conventions.gradle.kts
+@@ -41,6 +41,7 @@ private fun Project.condigureDokkaSetup() {
+     dokka {
+         dokkaPublications.configureEach {
+             suppressInheritedMembers = true
++            failOnWarning.set(providers.gradleProperty("dokka_it_failOnWarning").map(String::toBoolean))
+         }
+         dokkaSourceSets.configureEach {
+             jdkVersion = 11
 diff --git a/gradle.properties b/gradle.properties
-index 3d9431be0..9af01ef86 100644
+index d9915bdaa..5fbc12590 100644
 --- a/gradle.properties
 +++ b/gradle.properties
-@@ -14,7 +14,7 @@ atomicfu_version=0.21.0
- knit_version=0.5.0-Beta
- html_version=0.7.2
+@@ -14,7 +14,7 @@ junit_version=4.12
+ junit5_version=5.7.0
+ knit_version=0.5.0
  lincheck_version=2.18.1
--dokka_version=1.8.10
-+dokka_version=non-existing-sanity-check-SNAPSHOT
- byte_buddy_version=1.10.9
+-dokka_version=2.2.0-Beta
++dokka_version=sanity-non-existent
+ byte_buddy_version=1.17.6
  reactor_version=3.4.1
- reactive_streams_version=1.0.3
-diff --git a/settings.gradle b/settings.gradle
-index 151c087fd..e578bdb93 100644
---- a/settings.gradle
-+++ b/settings.gradle
-@@ -11,6 +11,7 @@ pluginManagement {
-     repositories {
-         maven { url "https://maven.pkg.jetbrains.space/kotlin/p/dokka/dev/" }
-         gradlePluginPortal()
-+        mavenLocal()
+ reactor_docs_version=3.4.5
+diff --git a/settings.gradle.kts b/settings.gradle.kts
+index 423c613f3..c51ec4237 100644
+--- a/settings.gradle.kts
++++ b/settings.gradle.kts
+@@ -6,6 +6,6 @@ pluginManagement {
      }
- }
- 
+
+     repositories {
++        /* %{DOKKA_IT_MAVEN_REPO}% */
+-        maven(url = "https://maven.pkg.jetbrains.space/kotlin/p/dokka/dev/")
+         gradlePluginPortal()
+     }

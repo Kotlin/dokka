@@ -1,5 +1,5 @@
 /*
- * Copyright 2014-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2014-2024 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
  */
 
 package org.jetbrains.dokka.base.resolvers.external
@@ -36,7 +36,9 @@ public open class DefaultExternalLocationProvider(
         }.orEmpty()
 
         val docWithModule = docURL + modulePart
-        val classNamesChecked = classNames ?: return "$docWithModule${packageName ?: ""}/index$extension"
+        val classNamesChecked = classNames ?: return callable?.let {
+            "$docWithModule${packageName ?: ""}/${identifierToFilename(it.name)}$extension"
+        } ?: "$docWithModule${packageName ?: ""}/index$extension"
         val classLink = (listOfNotNull(packageName) + classNamesChecked.split('.'))
             .joinToString("/", transform = ::identifierToFilename)
 
